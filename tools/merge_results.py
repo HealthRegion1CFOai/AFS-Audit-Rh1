@@ -12,7 +12,7 @@ sh=json.load(open(os.path.join(ROOT,'sheet.json'),encoding='utf-8'))
 nm={};pv={}
 for r in sh['rows']:
     k=r['cc'] or r['disb'];nm[k]=r['name'];pv[k]=(r['prov'],r['disb'])
-ACCN={'1101020501':'เงินฝากคลัง','1102010101':'ลูกหนี้เงินยืม ในงบ','1102010102':'ลูกหนี้เงินยืม นอกงบ','1102010108':'ลูกหนี้เงินยืม-นอก ธพ','1102050101':'ลูกหนี้การค้า-ภาครัฐ','1102050102':'ลูกหนี้การค้า-ภายนอก'}
+ACCN={'1101020501':'เงินฝากคลัง','1102010101':'ลูกหนี้เงินยืม ในงบ','1102010102':'ลูกหนี้เงินยืม นอกงบ','1102010108':'ลูกหนี้เงินยืม-นอก รพ.','1102050101':'ลูกหนี้การค้า-ภาครัฐ','1102050102':'ลูกหนี้การค้า-ภายนอก'}
 def folder(code):
     for n in os.listdir(LOC):
         if n.startswith(code+'_'): return n
@@ -41,7 +41,7 @@ def imgs(it,fl,fol,a):
             out.append((fn,f['name'].split('_')[0],pg+1))
     return out
 n=max(int(i['id'][1:]) for i in d['items']);newv={};cand=[]
-for rf in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json'):
+for rf in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json','resultHosB.json','resultHosC.json','resultHosD.json','resultHosA.json'):
     if not os.path.exists(S+rf): print('ข้าม',rf);continue
     R=json.load(open(S+rf,encoding='utf-8'));newv.update(R['verdicts'])
     for x in R['doubts']:

@@ -16,7 +16,7 @@ def q(it):
 for i in d['items']: i['q']=q(i)
 # ---- ผลตรวจรายช่อง ----
 B='\\\\10.0.0.247\\cfo_รวม\\#กองบริหารการคลัง (กค.)\\2570\\AFS_ไฟล์เอกสารตรวจ\\'
-ACCF={'1101020501':'1101020501_เงินฝากคลัง','1102010101':'1102010101_ลูกหนี้เงินยืม-ในงบ','1102010102':'1102010102_ลูกหนี้เงินยืม-นอกงบ','1102010108':'1102010108_ลูกหนี้เงินยืม-นอก ธพ','1102050101':'1102050101_ลูกหนี้การค้า-ภาครัฐ','1102050102':'1102050102_ลูกหนี้การค้า-ภายนอก'}
+ACCF={'1101020501':'1101020501_เงินฝากคลัง','1102010101':'1102010101_ลูกหนี้เงินยืม-ในงบ','1102010102':'1102010102_ลูกหนี้เงินยืม-นอกงบ','1102010108':'1102010108_ลูกหนี้เงินยืม-นอก รพ.','1102050101':'1102050101_ลูกหนี้การค้า-ภาครัฐ','1102050102':'1102050102_ลูกหนี้การค้า-ภายนอก'}
 SSJ=[2100200154,2100200156,2100200158,2100200162,2100200164,2100200166,2100200169,2100200171]
 SCOPE=SSJ+list(range(2100200326,2100200343))+list(range(2100200368,2100200375))
 doubt={(i['code'],i['acc']) for i in d['items']}
@@ -32,7 +32,7 @@ S='C:/Users/LENOVO/AppData/Local/Temp/claude/s/529106065144/scratchpad/'
 V={}
 for f in ('verdictA.json','verdictB.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8')))
-for f in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json'):
+for f in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json','resultHosB.json','resultHosC.json','resultHosD.json','resultHosA.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8'))['verdicts'])
 d['verdicts']=V
 
@@ -44,6 +44,7 @@ SIGNQ=[]
 for k,x in V.items():
     if x['sign']=='ไม่ครบ' and 'ป้าย' in x['sign_note'] and ('ผู้จัดทำ' in x['sign_note'] or 'ผู้รายงาน' in x['sign_note']) and not EXC.search(x['sign_note']):
         x['sign']='ยังไม่ผ่าน มีข้อสงสัย';x['sign_note']=x['sign_note']+REASON;SIGNQ.append(k)
+SIGNQ+=[k for k,x in V.items() if x['sign'].startswith('ยังไม่ผ่าน') and k not in SIGNQ]  # ชุด รพ. ตั้งค่านี้มาเอง
 d['signq']=SIGNQ
 print('sign rule B applied to',len(SIGNQ),'cells')
 OK={'ตรง','ครบ','ถูกต้อง','ไม่ต้องมี'}
