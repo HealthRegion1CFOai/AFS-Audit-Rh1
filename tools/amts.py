@@ -10,8 +10,17 @@ for r in R[8:]:
     acc=r[1]
     if not acc: continue
     for j,c in codes.items():
-        n,dtl,df=r[j],r[j+1],r[j+2]
+        num=lambda x:x if isinstance(x,(int,float)) else 0
+        n,dtl,df=num(r[j]),num(r[j+1]),num(r[j+2])
         if n or dtl or df: A[f'{c}|{acc}']=[n or 0,dtl or 0,df or 0]
 p='out/doubts.json';d=json.load(open(p,encoding='utf-8'));d['amts']=A
 json.dump(d,open(p,'w',encoding='utf-8'),ensure_ascii=False)
 print('amts',len(A))
+
+# ใส่ r.z = รายการบัญชีที่ NGF=0 และรายละเอียดประกอบ=0 ใน sheet.json (หน้าสาธารณะแสดง "0 ทั้งคู่" โดยไม่เปิดเผยยอด)
+sh=json.load(open('sheet.json',encoding='utf-8'))
+for r in sh['rows']:
+    k=r.get('cc') or r.get('disb')
+    r['z']=[c['code'] for c in sh['cols'] if not any(abs(x)>0.005 for x in A.get(f"{k}|{c['code']}",[0,0,0])[:2])]
+json.dump(sh,open('sheet.json','w',encoding='utf-8'),ensure_ascii=False)
+print('zero-both cells',sum(len(r['z']) for r in sh['rows']))

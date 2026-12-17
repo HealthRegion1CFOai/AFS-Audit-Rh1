@@ -24,7 +24,7 @@ export default {
     const u = new URL(req.url), p = u.pathname;
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' } });
     if (p === '/public' && req.method === 'GET') {            // ผลแจ้งหน่วย (ทุกหน่วยเห็น) — เฉพาะที่เจ้าหน้าที่ยืนยัน+เขียนข้อความแจ้งแล้ว
-      const A = JSON.parse(await env.KV.get('answers') || '{}'), D = JSON.parse(await env.KV.get('doubts') || '{"items":[]}');
+      const A = JSON.parse(await env.KV.get('answers') || '{}'), D = JSON.parse(await env.KV.get('doubts_idx') || '{"items":[]}');   // ดัชนีเล็ก (ไม่มีรูป) — กัน CPU เกินบนแผนฟรี
       const items = D.items.filter(x => A[x.id] && A[x.id].a === 'ยืนยันว่าผิด – แจ้งหน่วย' && (A[x.id].pub || '').trim())
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       return J({ items });
@@ -52,6 +52,11 @@ export default {
       A[id] = { a: cl(b.a, 60), n: cl(b.n, 2000), pub: cl(b.pub, 1500), due: cl(b.due, 40), st: cl(b.st, 40), by: cl(b.by, 60), at: new Date().toISOString() };
       await env.KV.put('answers', JSON.stringify(A));
       return J({ ok: true, at: A[id].at });
+    }
+    if (p.startsWith('/file/') && req.method === 'GET') {      // เปิดเอกสารที่อัปไว้ (ต้องล็อกอินเท่านั้น)
+      const k = p.slice(6); if (!/^[0-9a-f]{16}$/.test(k)) return J({ error: 'bad' }, 400);
+      const buf = await env.KV.get('f:' + k, 'arrayBuffer'); if (!buf) return J({ error: 'ไม่มีไฟล์นี้' }, 404);
+      return new Response(buf, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'access-control-allow-origin': ORIGIN, 'vary': 'origin', 'x-content-type-options': 'nosniff' } });
     }
     if (p === '/logout' && req.method === 'POST') { const t = (req.headers.get('authorization') || '').replace('Bearer ', ''); await env.KV.delete('sess:' + t); return J({ ok: true }); }
     return J({ error: 'not found' }, 404);

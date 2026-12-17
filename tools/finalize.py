@@ -35,6 +35,17 @@ for f in ('verdictA.json','verdictB.json'):
 for f in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8'))['verdicts'])
 d['verdicts']=V
+
+# --- กติกาลายเซ็น ทางเลือก ข. (ผู้ใช้ตัดสิน 17 ธ.ค. 69) ---
+import re
+EXC=re.compile(r'คนเดียว|เฉพาะ|เพียง ?1|ไม่มีช่อง|ไม่มีรายงาน|ไม่ครอบคลุม|ไม่เห็นหน้า|ไม่มีเอกสาร|ไม่พบ|ไม่มีป้าย ?ผู้จัดทำ|ไม่ใช่ลายเซ็นรับรอง')
+REASON=' || ⚠ ยังไม่ผ่าน มีข้อสงสัย (รอเจ้าหน้าที่เขตสอบถามกองคลัง): ผู้จัดทำมีชื่อและลายเซ็นครบ และมีผู้ลงนามอีกช่องหนึ่งซึ่งเป็นผู้มีอำนาจ (ผอ./หัวหน้าส่วนราชการ/นพ.สสจ.) แต่คำกำกับในแบบไม่ใช่ "ผู้รับรอง" ตามแบบหลัก — ต้องให้กองคลังยืนยันว่าหัวหน้าส่วนราชการลงนามแทนผู้รับรองได้หรือไม่ ถ้าไม่ได้ ให้หน่วยแก้เป็นผู้รับรอง'
+SIGNQ=[]
+for k,x in V.items():
+    if x['sign']=='ไม่ครบ' and 'ป้าย' in x['sign_note'] and ('ผู้จัดทำ' in x['sign_note'] or 'ผู้รายงาน' in x['sign_note']) and not EXC.search(x['sign_note']):
+        x['sign']='ยังไม่ผ่าน มีข้อสงสัย';x['sign_note']=x['sign_note']+REASON;SIGNQ.append(k)
+d['signq']=SIGNQ
+print('sign rule B applied to',len(SIGNQ),'cells')
 OK={'ตรง','ครบ','ถูกต้อง','ไม่ต้องมี'}
 for k in V:
     if tuple(k.split('|')) in doubt: continue
@@ -44,10 +55,12 @@ for k,c in d['checks'].items():
     if not v or c['r']=='ยังไม่ได้ตรวจ': continue
     vals=[v['ngf'],v['reg'],v['sign'],v['form']]
     if all(x=='ไม่ได้ตรวจ' for x in vals): c['r']='ยังไม่ได้ตรวจ';c['note']='ยังไม่มีผลตรวจบัญชีนี้ของหน่วยนี้ (ไฟล์ผลตรวจเดิมไม่ครอบคลุม)'
-    elif any(x not in OK and x not in('ไม่ได้ตรวจ','ถูกต้องแต่มีข้อสังเกต') for x in vals): c['r']='พบข้อบกพร่อง';c['note']='AI พบข้อบกพร่องตามสรุปด้านบน แต่ยังไม่ได้ตั้งเป็นคำถามให้เจ้าหน้าที่เขต'
+    elif any(x not in OK and x not in('ไม่ได้ตรวจ','ถูกต้องแต่มีข้อสังเกต','ยังไม่ผ่าน มีข้อสงสัย') for x in vals): c['r']='พบข้อบกพร่อง';c['note']='AI พบข้อบกพร่องตามสรุปด้านบน แต่ยังไม่ได้ตั้งเป็นคำถามให้เจ้าหน้าที่เขต'
+    elif any(x.startswith('ยังไม่ผ่าน') for x in vals): c['r']='รอสอบถามกองคลัง';c['note']='ผู้รับรองเป็นหัวหน้าส่วนราชการ/ไม่มีคำกำกับ "ผู้รับรอง" — รอเจ้าหน้าที่เขตสอบถามกองคลัง (ดูเหตุผลในข้อ "ลายเซ็น")'
     elif any(x=='ไม่ได้ตรวจ' for x in vals): c['r']='ตรวจบางส่วน';c['note']='บางข้อยังไม่ได้ตรวจ ดูสรุปด้านบน'
     elif 'ถูกต้องแต่มีข้อสังเกต' in vals: c['r']='ผ่านมีข้อสังเกต'
 json.dump(d,open(P,'w',encoding='utf-8'),ensure_ascii=False)
 print(len(d['items']),'items;',len(chk),'ช่องตรวจแล้ว ไม่มีข้อสงสัย')
 import subprocess,sys;subprocess.run([sys.executable,'tools/amts.py'],check=True)
 subprocess.run([sys.executable,'tools/shrink.py'],check=True)
+subprocess.run([sys.executable,'tools/files_sel.py'],check=True)
