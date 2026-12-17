@@ -21,7 +21,9 @@ SSJ=[2100200154,2100200156,2100200158,2100200162,2100200164,2100200166,210020016
 SCOPE=SSJ+list(range(2100200326,2100200343))+list(range(2100200368,2100200375))
 doubt={(i['code'],i['acc']) for i in d['items']}
 chk={}
-for dirn in os.listdir(B):
+try: LST=os.listdir(B)
+except OSError: LST=None
+for dirn in (LST or []):
     code=dirn.split('_')[0]
     if not code.isdigit() or int(code) not in SCOPE: continue
     for accdir in os.listdir(B+dirn):
@@ -32,6 +34,23 @@ for dirn in os.listdir(B):
         chk[code+'|'+acc]={'r':'ผ่าน','files':[{'name':f,'path':B+dirn+'\\'+accdir+'\\'+f} for f in fs]}
 for k in ('2100200164|1102010101','2100200164|1102010102'):
     chk[k]={'r':'ยังไม่ได้ตรวจ','note':'ไฟล์เงินยืมของ สสจ.น่านดาวน์โหลดไม่ได้ ณ 17 ธ.ค. 69','files':[]}
-d['checks']=chk
+d['checks']=chk if LST is not None else d.get('checks',{})
+if LST is None: print('แชร์เขตเข้าไม่ได้ — ใช้ checks เดิม')
+chk=d['checks']
+S='C:/Users/LENOVO/AppData/Local/Temp/claude/s/529106065144/scratchpad/'
+V={}
+for f in ('verdictA.json','verdictB.json'):
+    if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8')))
+d['verdicts']=V
+OK={'ตรง','ครบ','ถูกต้อง','ไม่ต้องมี'}
+for k,c in d['checks'].items():
+    if c['r'] in('ตรวจบางส่วน','พบข้อบกพร่อง','ผ่านมีข้อสังเกต') or (c['r']=='ยังไม่ได้ตรวจ' and k.split('|')[0]!='2100200164'): c['r']='ผ่าน';c.pop('note',None)
+    v=V.get(k)
+    if not v or c['r']=='ยังไม่ได้ตรวจ': continue
+    vals=[v['ngf'],v['reg'],v['sign'],v['form']]
+    if all(x=='ไม่ได้ตรวจ' for x in vals): c['r']='ยังไม่ได้ตรวจ';c['note']='ยังไม่มีผลตรวจบัญชีนี้ของหน่วยนี้ (ไฟล์ผลตรวจเดิมไม่ครอบคลุม)'
+    elif any(x not in OK and x not in('ไม่ได้ตรวจ','ถูกต้องแต่มีข้อสังเกต') for x in vals): c['r']='พบข้อบกพร่อง';c['note']='AI พบข้อบกพร่องตามสรุปด้านบน แต่ยังไม่ได้ตั้งเป็นคำถามให้เจ้าหน้าที่เขต'
+    elif any(x=='ไม่ได้ตรวจ' for x in vals): c['r']='ตรวจบางส่วน';c['note']='บางข้อยังไม่ได้ตรวจ ดูสรุปด้านบน'
+    elif 'ถูกต้องแต่มีข้อสังเกต' in vals: c['r']='ผ่านมีข้อสังเกต'
 json.dump(d,open(P,'w',encoding='utf-8'),ensure_ascii=False)
 print(len(d['items']),'items;',len(chk),'ช่องตรวจแล้ว ไม่มีข้อสงสัย')
