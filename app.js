@@ -21,8 +21,9 @@ function doubtsFor(r,code){if(!DB)return[];return DB.items.filter(x=>x.code===ke
 function build(){
  const provs=[...new Set(SH.rows.map(r=>r.prov))],types=[...new Set(SH.rows.map(r=>r.type))],chks=[...new Set(SH.rows.map(r=>r.chk))];
  const o=(a,l)=>`<select id="f${l[0]}"><option value="">${l[1]}</option>${a.map(v=>`<option>${esc(v)}</option>`).join('')}</select>`;
- $('#bar').innerHTML=`<input id="fq" placeholder="ค้นหาชื่อหน่วย/รหัส" style="flex:1;min-width:160px">${o(provs,['p','ทุกจังหวัด'])}${o(types,['t','ทุกประเภท'])}${o(chks,['c','ทุกผู้ตรวจ'])}<select id="fs"><option value="">ทุกสถานะ</option><option value="done">ผ่านแล้ว (มี ถูกต้อง)</option><option value="fix">มีข้อแก้ไข</option>${ADMIN?'<option value="dbt">มีข้อสงสัย</option><option value="dbtopen">ข้อสงสัยที่ยังไม่ตอบ</option>':'<option value="pub">มีรายการแจ้งแก้ไข</option>'}</select><button class="btn" id="fall">แสดงทุกบัญชี (21)</button>`;
+ $('#bar').innerHTML=`<input id="fq" placeholder="ค้นหาชื่อหน่วย/รหัส" style="flex:1;min-width:160px">${o(provs,['p','ทุกจังหวัด'])}${o(types,['t','ทุกประเภท'])}${o(chks,['c','ทุกผู้ตรวจ'])}<select id="fs"><option value="">ทุกสถานะ</option><option value="done">ผ่านแล้ว (มี ถูกต้อง)</option><option value="fix">มีข้อแก้ไข</option>${ADMIN?'<option value="dbt">มีข้อสงสัย</option><option value="dbtopen">ข้อสงสัยที่ยังไม่ตอบ</option>':'<option value="pub">มีรายการแจ้งแก้ไข</option>'}</select><button class="btn" id="fall">แสดงทุกบัญชี (21)</button>${ADMIN?'<button class="btn" id="fprog">📊 ความคืบหน้าการตรวจ</button>':''}`;
  ['fq','fp','ft','fc','fs'].forEach(i=>$('#'+i).oninput=render);$('#fall').onclick=()=>{showAll=!showAll;$('#fall').classList.toggle('on',showAll);$('#fall').textContent=showAll?'แสดงเฉพาะ 6 บัญชีหลัก':'แสดงทุกบัญชี (21)';render()};
+ if(ADMIN){$('#fprog').onclick=()=>{const p=$('#prog');p.style.display=p.style.display==='none'?'':'none';if(p.style.display==='')progress()}}
  render();
 }
 function pubFor(r,code){return PUB.filter(x=>x.code===key(r)&&x.acc===code)}
@@ -69,3 +70,13 @@ async function save(id){const g=s=>document.getElementById(s+id).value;try{const
 document.addEventListener('click',e=>{if(e.target.matches('.thumbs img')){$('#zoom img').src=e.target.src;$('#zoom').style.display='flex'}else if(e.target.closest('#zoom'))$('#zoom').style.display='none';else if(e.target.id==='modal')$('#modal').style.display='none'});
 if(ADMIN){document.addEventListener('DOMContentLoaded',()=>{$('#go').onclick=login;$('#pw').onkeydown=e=>{if(e.key==='Enter')login()};$('#out').onclick=async()=>{try{await api('/logout',{method:'POST'})}catch(e){}TOK='';sessionStorage.removeItem('afs_tok');location.reload()}})}
 document.addEventListener('DOMContentLoaded',init);
+
+function progress(){
+ const accs=PRI.map(c=>SH.cols.find(x=>x.code===c));
+ const st=(r,c)=>{const d=doubtsFor(r,c);if(d.length)return d.every(x=>(ANS[x.id]||{}).a)?'ans':'dbt';const k=chkFor(r,c);return k?(k.r==='ผ่าน'?'ok':'wait'):''};
+ const provs=[...new Set(SH.rows.map(r=>r.prov))];const T={};accs.forEach(a=>T[a.code]={ok:0,dbt:0,ans:0});
+ let rowsH=provs.map(p=>{const rs=SH.rows.filter(r=>r.prov===p);return `<tr><td>${esc(p)}</td><td class="num">${rs.length}</td>${accs.map(a=>{let o=0,d=0,n=0;rs.forEach(r=>{const s=st(r,a.code);if(s==='ok')o++;else if(s==='dbt')d++;else if(s==='ans')n++});T[a.code].ok+=o;T[a.code].dbt+=d;T[a.code].ans+=n;return `<td class="num">${o||d||n?`<span style="color:#1E8449">✓${o}</span> <span style="color:#b9770e">✱${d}</span>${n?` <span style="color:#1E8449">ตอบ${n}</span>`:''}`:'<span class="mut">—</span>'}</td>`}).join('')}</tr>`}).join('');
+ const tot=`<tr style="font-weight:600;background:#e9eff6"><td>รวมเขต 1</td><td class="num">${SH.rows.length}</td>${accs.map(a=>`<td class="num"><span style="color:#1E8449">✓${T[a.code].ok}</span> <span style="color:#b9770e">✱${T[a.code].dbt}</span>${T[a.code].ans?` ตอบ${T[a.code].ans}`:''}</td>`).join('')}</tr>`;
+ const unrev=SH.rows.filter(r=>!accs.some(a=>st(r,a.code)));const g={};unrev.forEach(r=>{const k=(r.cc?'รพช.':r.type)+' '+r.prov;g[k]=(g[k]||0)+1});
+ $('#prog').innerHTML=`<div class="big">ความคืบหน้าการตรวจ 6 หมวดบัญชี (ข้อมูล ณ ไฟล์ที่ดึง 16–17 ธ.ค. 69)</div><div class="mut">✓ = AI ตรวจแล้วไม่พบประเด็นที่ต้องถาม · ✱ = มีข้อสงสัยรอเจ้าหน้าที่เขตตอบ · ตอบ = เจ้าหน้าที่ตอบแล้ว · — = ยังไม่ได้ตรวจ หรือไม่มีเอกสาร/ไม่มียอด · ช่องในตารางคือจำนวนหน่วย</div><div class="wrap" style="max-height:none;margin:8px 0"><table><thead><tr><th>จังหวัด</th><th>หน่วย</th>${accs.map(a=>`<th>${a.code}<br><span class="mut">${esc(a.name)}</span></th>`).join('')}</tr></thead><tbody>${rowsH}${tot}</tbody></table></div><div><b>ยังไม่ได้ตรวจเลย ${unrev.length} หน่วย:</b> ${Object.entries(g).map(([k,v])=>esc(k)+' '+v).join(' · ')||'—'}</div>`;
+}
