@@ -62,5 +62,6 @@ for k,c in d['checks'].items():
 json.dump(d,open(P,'w',encoding='utf-8'),ensure_ascii=False)
 print(len(d['items']),'items;',len(chk),'ช่องตรวจแล้ว ไม่มีข้อสงสัย')
 import subprocess,sys;subprocess.run([sys.executable,'tools/amts.py'],check=True)
+subprocess.run([sys.executable,'tools/apply_recheck.py'],check=True)
 subprocess.run([sys.executable,'tools/shrink.py'],check=True)
 subprocess.run([sys.executable,'tools/files_sel.py'],check=True)
