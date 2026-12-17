@@ -1,0 +1,8 @@
+.secret
+tools/__pycache__/
+tools/*.xlsx
+.hash.tmp
+.salt.tmp
+.wrangler/
+node_modules/
+out/

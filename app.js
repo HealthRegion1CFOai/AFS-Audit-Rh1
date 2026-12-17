@@ -1,0 +1,66 @@
+// ตารางผลตรวจ (เหมือนชีตกองคลัง เฉพาะเขต 1) — ใช้ร่วม index.html (สาธารณะ) และ admin.html (หลังบ้าน)
+const API='https://afs-audit-rh1.pitaknan.workers.dev';
+const AFS='https://finance-afs.moph.go.th/report/financial-audit-summary';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PRI=['1101020501','1102010101','1102010102','1102010108','1102050101','1102050102'];
+const ADMIN=document.body.dataset.admin==='1';
+let SH=null,PUB=[],DB=null,ANS={},TOK=sessionStorage.getItem('afs_tok')||'',showAll=false;
+const cls=v=>!v?'':v==='ถูกต้องครบถ้วน'?'s-ok':v==='ไม่มีรายการบัญชี'?'s-no':v.startsWith('อื่น')?'s-ot':'s-bad';
+const key=(r)=>r.cc||r.disb;
+async function api(p,o={}){const r=await fetch(API+p,{...o,headers:{'content-type':'application/json',...(TOK?{authorization:'Bearer '+TOK}:{}),...(o.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status});return j}
+async function init(){
+ SH=await (await fetch('sheet.json?'+Date.now())).json();
+ try{PUB=(await api('/public')).items}catch(e){PUB=[]}
+ if(ADMIN){ if(TOK){try{await loadAdmin()}catch(e){TOK='';sessionStorage.removeItem('afs_tok');lockUI()}} else lockUI() } else build();
+}
+function lockUI(){$('#lock').style.display='';$('#main').style.display='none'}
+async function loadAdmin(){DB=await api('/doubts');ANS=await api('/answers');$('#lock').style.display='none';$('#main').style.display='';build()}
+async function login(){$('#err').textContent='กำลังตรวจสอบ…';try{const j=await api('/login',{method:'POST',body:JSON.stringify({pw:$('#pw').value})});TOK=j.token;sessionStorage.setItem('afs_tok',TOK);$('#pw').value='';$('#err').textContent='';await loadAdmin()}catch(e){$('#err').textContent=e.message=='429'?'ลองผิดหลายครั้ง กรุณารอ 15 นาที':e.message}}
+function doubtsFor(r,code){if(!DB)return[];return DB.items.filter(x=>x.code===key(r)&&x.acc===code)}
+function build(){
+ const provs=[...new Set(SH.rows.map(r=>r.prov))],types=[...new Set(SH.rows.map(r=>r.type))],chks=[...new Set(SH.rows.map(r=>r.chk))];
+ const o=(a,l)=>`<select id="f${l[0]}"><option value="">${l[1]}</option>${a.map(v=>`<option>${esc(v)}</option>`).join('')}</select>`;
+ $('#bar').innerHTML=`<input id="fq" placeholder="ค้นหาชื่อหน่วย/รหัส" style="flex:1;min-width:160px">${o(provs,['p','ทุกจังหวัด'])}${o(types,['t','ทุกประเภท'])}${o(chks,['c','ทุกผู้ตรวจ'])}<select id="fs"><option value="">ทุกสถานะ</option><option value="done">ผ่านแล้ว (มี ถูกต้อง)</option><option value="fix">มีข้อแก้ไข</option>${ADMIN?'<option value="dbt">มีข้อสงสัย</option><option value="dbtopen">ข้อสงสัยที่ยังไม่ตอบ</option>':'<option value="pub">มีรายการแจ้งแก้ไข</option>'}</select><button class="btn" id="fall">แสดงทุกบัญชี (21)</button>`;
+ ['fq','fp','ft','fc','fs'].forEach(i=>$('#'+i).oninput=render);$('#fall').onclick=()=>{showAll=!showAll;$('#fall').classList.toggle('on',showAll);$('#fall').textContent=showAll?'แสดงเฉพาะ 6 บัญชีหลัก':'แสดงทุกบัญชี (21)';render()};
+ render();
+}
+function pubFor(r,code){return PUB.filter(x=>x.code===key(r)&&x.acc===code)}
+function render(){
+ const q=$('#fq').value.trim(),p=$('#fp').value,t=$('#ft').value,c=$('#fc').value,s=$('#fs').value;
+ const cols=SH.cols.filter(a=>showAll||PRI.includes(a.code));
+ const rows=SH.rows.filter(r=>(!q||(r.name+r.cc+r.disb).includes(q))&&(!p||r.prov===p)&&(!t||r.type===t)&&(!c||r.chk===c)&&(!s||(s==='done'&&r.ok>0)||(s==='fix'&&r.fx>0)||(s==='pub'&&cols.some(a=>pubFor(r,a.code).length))||(s==='dbt'&&cols.some(a=>doubtsFor(r,a.code).length))||(s==='dbtopen'&&cols.some(a=>doubtsFor(r,a.code).some(d=>!(ANS[d.id]||{}).a)))));
+ const tot={u:rows.length,ok:rows.reduce((a,r)=>a+r.ok,0),fx:rows.reduce((a,r)=>a+r.fx,0),no:rows.reduce((a,r)=>a+r.no,0)};
+ let extra=ADMIN&&DB?`<div>ข้อสงสัย<b>${DB.items.length}</b></div><div>ตอบแล้ว<b>${DB.items.filter(d=>(ANS[d.id]||{}).a).length}</b></div>`:`<div>รายการแจ้งแก้ไข<b>${PUB.length}</b></div>`;
+ $('#stats').innerHTML=`<div>หน่วยที่แสดง<b>${tot.u}</b></div><div>ถูกต้องครบถ้วน<b>${tot.ok}</b></div><div>มีข้อแก้ไข<b>${tot.fx}</b></div><div>ไม่มีรายการบัญชี<b>${tot.no}</b></div>${extra}<div style="flex:1;min-width:230px" class="legend"><span class="s-ok">ถูกต้องครบถ้วน</span><span class="s-no">ไม่มีรายการบัญชี</span><span class="s-bad">ข้อแก้ไข</span><span class="s-ot">อื่น ๆ</span>${ADMIN?'<span style="outline:2px solid #f1b400">ข้อสงสัย</span><span style="outline:2px solid #1E8449">ตอบแล้ว</span>':'<span style="outline:2px solid #d35400">แจ้งแก้ไขโดยเขต</span>'}<div style="margin-top:4px">ข้อมูลจากชีตกองคลัง อ่าน ${esc(SH.read)} · ว่าง = ยังไม่ได้ตรวจ</div></div>`;
+ $('#tbl').innerHTML=`<thead><tr><th>จังหวัด</th><th>หน่วยเบิกจ่าย</th><th>ศูนย์ต้นทุน</th><th class="nm">ชื่อหน่วยงาน</th><th>ประเภท</th><th>ผู้ตรวจ</th><th>ผ่านรวม</th><th>แก้ไข</th><th>ไม่มีรายการบัญชี</th><th>คงตรวจ</th>${cols.map(a=>`<th>${a.code}<br><span class="mut">${esc(a.name)}</span></th>`).join('')}</tr></thead><tbody>${rows.map(r=>{
+  const ss=r.type==='สสจ'||r.type==='สนข'||r.type==='รพศ'||r.type==='รพท';
+  return `<tr class="${r.cc?'':'ss'}"><td>${esc(r.prov)}</td><td>${r.disb}</td><td>${r.cc}</td><td class="nm">${esc(r.name)}</td><td>${esc(r.type)}</td><td>${esc(r.chk)}</td><td class="num">${r.ok}</td><td class="num">${r.fx}</td><td class="num">${r.no}</td><td class="num">${r.todo}</td>${cols.map(a=>{
+   const v=r.v[a.code]||'',d=doubtsFor(r,a.code),pb=pubFor(r,a.code);
+   const done=d.length&&d.every(x=>(ANS[x.id]||{}).a);
+   let k=cls(v),extra='';
+   if(ADMIN&&d.length){k+=' dbt'+(done?' done':'');extra=` data-d="1"`}
+   else if(!ADMIN&&pb.length){k+=' pubm';extra=` data-p="1"`}
+   return `<td class="st ${k}"${extra} data-k="${key(r)}" data-a="${a.code}">${esc(v)}${ADMIN&&d.length?`<span class="badge">✱${d.length}</span>`:''}${!ADMIN&&pb.length?'<span class="badge" style="background:#d35400;color:#fff">แจ้งแก้</span>':''}</td>`}).join('')}</tr>`}).join('')}</tbody>`;
+ document.querySelectorAll('td[data-d],td[data-p]').forEach(td=>td.onclick=()=>openCell(td.dataset.k,td.dataset.a));
+}
+function openCell(k,a){const r=SH.rows.find(x=>key(x)===k);const col=SH.cols.find(x=>x.code===a);
+ const head=`<div class="row"><span class="big">${esc(r.name)}</span><span class="tag">${esc(r.type)}</span><span class="tag">${a} ${esc(col.name)}</span></div><div class="mut">สถานะในชีตกองคลัง: <b>${esc(r.v[a]||'ว่าง (ยังไม่ได้ตรวจ)')}</b> · รหัส ${esc(key(r))}</div>`;
+ let body='';
+ if(ADMIN){body=doubtsFor(r,a).map(dq).join('')}
+ else body=pubFor(r,a).map(x=>`<div class="dq"><b>${esc(x.id)}</b><p>${esc(x.text)}</p><div class="mut">กำหนดแก้ ${esc(x.due||'-')} · สถานะ <b>${esc(x.status)}</b></div></div>`).join('')+`<p class="mut">ให้แก้ไขในระบบ AFS (finance-afs.moph.go.th) แล้วแจ้งเจ้าหน้าที่เขตเพื่อปิดรายการ</p>`;
+ $('#modal').innerHTML=`<div class="box">${head}${body}<div class="row"><button class="btn pri" id="mc">ปิด</button></div></div>`;$('#modal').style.display='block';$('#mc').onclick=()=>$('#modal').style.display='none';
+ document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy);b.textContent='คัดลอกแล้ว ✓'});
+}
+const OPT=['ยืนยันว่าผิด – แจ้งหน่วย','ไม่ใช่ข้อผิด','ต้องถามหน่วยก่อน','ให้ AI ดูภาพใหม่','เป็นกติกาทั่วไป'];
+function dq(x){const a=ANS[x.id]||{};return `<div class="dq" id="q${x.id}"><div class="row"><b>${x.id}</b><span class="tag">${esc(x.type)}</span><span class="tag">มั่นใจ${esc(x.conf)}</span>${x.diff?`<span class="tag">ยอดที่เกี่ยวข้อง ${Number(x.diff).toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</span>`:''}</div>
+ <p><b>คำถามจาก AI:</b> ${esc(x.q)}</p><p><b>ข้อสังเกต:</b> ${esc(x.obs)}</p><div class="mut">เหตุผลตามชีตกองคลัง: ${esc(x.reason)}</div>
+ ${x.imgs.length?`<div class="thumbs">${x.imgs.map(i=>`<figure style="margin:0"><img src="${i.src}" alt=""><figcaption class="mut" style="max-width:230px">${esc(i.cap)}</figcaption></figure>`).join('')}</div>`:'<div class="mut">ไม่แนบภาพ (เอกสารมีชื่อผู้ยืม/ผู้ป่วย) — เปิดดูใน AFS หรือไฟล์ในแชร์เขต</div>'}
+ <div class="row"><a class="btn" href="${AFS}" target="_blank" rel="noopener">เปิดรายงานใน AFS</a><button class="btn" data-copy="${esc(x.share)}">คัดลอกพาธไฟล์ในแชร์เขต</button></div>
+ <hr><div class="row"><b>คำตอบเจ้าหน้าที่เขต</b></div><div class="row"><select id="a${x.id}"><option value="">— เลือกคำตอบ —</option>${OPT.map(o=>`<option ${a.a==o?'selected':''}>${o}</option>`).join('')}</select><input id="by${x.id}" placeholder="ชื่อผู้ตอบ" value="${esc(a.by||'')}"></div>
+ <label class="mut">คำอธิบายให้ AI เข้าใจและนำไปประมวลผล (เหตุผล/เงื่อนไข/ใช้กับหน่วยอื่นด้วยหรือไม่)</label><textarea id="n${x.id}">${esc(a.n||'')}</textarea>
+ <label class="mut">ข้อความแจ้งหน่วย (จะแสดงในหน้าสาธารณะเมื่อเลือก "ยืนยันว่าผิด – แจ้งหน่วย") — แก้ไขก่อนบันทึก</label><textarea id="p${x.id}">${esc(a.pub??'')}</textarea>
+ <div class="row"><input id="d${x.id}" placeholder="กำหนดแก้ (เช่น 24 ธ.ค. 69)" value="${esc(a.due||'')}"><select id="s${x.id}">${['แจ้งแล้ว','หน่วยชี้แจงแล้ว','ปิด'].map(o=>`<option ${a.st==o?'selected':''}>${o}</option>`).join('')}</select><button class="btn" onclick="document.getElementById('p${x.id}').value=${esc(JSON.stringify(x.pubDefault))}">ใส่ข้อความตั้งต้นจาก AI</button><button class="btn pri" data-save="${x.id}">บันทึก</button><span class="mut" id="m${x.id}">${a.at?'บันทึกล่าสุด '+new Date(a.at).toLocaleString('th-TH'):''}</span></div></div>`}
+async function save(id){const g=s=>document.getElementById(s+id).value;try{const j=await api('/answer',{method:'POST',body:JSON.stringify({id,a:g('a'),n:g('n'),pub:g('p'),due:g('d'),st:g('s'),by:g('by')})});ANS[id]={a:g('a'),n:g('n'),pub:g('p'),due:g('d'),st:g('s'),by:g('by'),at:j.at};document.getElementById('m'+id).textContent='บันทึกแล้ว ✓';render()}catch(e){document.getElementById('m'+id).textContent='บันทึกไม่สำเร็จ: '+e.message;if(e.status===401){TOK='';lockUI()}}}
+document.addEventListener('click',e=>{if(e.target.matches('.thumbs img')){$('#zoom img').src=e.target.src;$('#zoom').style.display='flex'}else if(e.target.closest('#zoom'))$('#zoom').style.display='none';else if(e.target.id==='modal')$('#modal').style.display='none'});
+if(ADMIN){document.addEventListener('DOMContentLoaded',()=>{$('#go').onclick=login;$('#pw').onkeydown=e=>{if(e.key==='Enter')login()};$('#out').onclick=async()=>{try{await api('/logout',{method:'POST'})}catch(e){}TOK='';sessionStorage.removeItem('afs_tok');location.reload()}})}
+document.addEventListener('DOMContentLoaded',init);

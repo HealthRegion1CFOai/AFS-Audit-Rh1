@@ -1,0 +1,6 @@
+{
+  "name": "afs-audit-rh1",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "kv_namespaces": [{ "binding": "KV", "id": "826e816bab1f4ef486eb4d52b115dbcf" }]
+}

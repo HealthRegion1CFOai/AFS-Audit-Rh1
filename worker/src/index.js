@@ -1,0 +1,59 @@
+// Worker หลังบ้าน AFS-Audit-Rh1 — ล็อกอิน + ข้อสงสัย + คำตอบ
+// Secrets: HASH (hex PBKDF2-SHA256), SALT (hex)  ·  KV: doubts, answers, sess:<token>, rl:<ip>
+const ORIGIN = 'https://healthregion1cfoai.github.io';
+const ITER = 100000;               // เพดานของ Workers WebCrypto
+const MAX_FAIL = 5, WINDOW = 900;  // ผิดเกิน 5 ครั้ง/15 นาที/IP → ล็อก
+const GLOBAL_FAIL = 30;            // ผิดรวมทุก IP เกิน 30 ครั้ง/ชม. → ล็อกทั้งระบบชั่วคราว
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const unhex = s => Uint8Array.from(s.match(/../g).map(h => parseInt(h, 16)));
+const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
+async function pbkdf2(pw, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, k, 256));
+}
+function eq(a, b) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+async function auth(req, env) {
+  const t = (req.headers.get('authorization') || '').replace('Bearer ', '');
+  if (!/^[a-f0-9]{48}$/.test(t)) return null;
+  return await env.KV.get('sess:' + t);
+}
+async function count(env, key, ttl) { const n = parseInt(await env.KV.get(key) || '0'); return n; }
+async function bump(env, key, ttl) { const n = parseInt(await env.KV.get(key) || '0') + 1; await env.KV.put(key, String(n), { expirationTtl: ttl }); return n; }
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url), p = u.pathname;
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' } });
+    if (p === '/public' && req.method === 'GET') {            // ผลแจ้งหน่วย (ทุกหน่วยเห็น) — เฉพาะที่เจ้าหน้าที่ยืนยัน+เขียนข้อความแจ้งแล้ว
+      const A = JSON.parse(await env.KV.get('answers') || '{}'), D = JSON.parse(await env.KV.get('doubts') || '{"items":[]}');
+      const items = D.items.filter(x => A[x.id] && A[x.id].a === 'ยืนยันว่าผิด – แจ้งหน่วย' && (A[x.id].pub || '').trim())
+        .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
+      return J({ items });
+    }
+    if (p === '/login' && req.method === 'POST') {
+      const ip = req.headers.get('cf-connecting-ip') || 'x';
+      if (await count(env, 'rl:' + ip) >= MAX_FAIL || await count(env, 'rl:all') >= GLOBAL_FAIL) return J({ error: 'พยายามผิดหลายครั้ง กรุณารอ 15 นาที' }, 429);
+      let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
+      const pw = String(b.pw || '').replace(/[\s-]/g, '').slice(0, 64);
+      const ok = eq(await pbkdf2(pw, unhex(env.SALT)), env.HASH);
+      if (!ok) { await bump(env, 'rl:' + ip, WINDOW); await bump(env, 'rl:all', 3600); await new Promise(r => setTimeout(r, 800)); return J({ error: 'รหัสผ่านไม่ถูกต้อง' }, 401); }
+      const t = hex(crypto.getRandomValues(new Uint8Array(24)));
+      await env.KV.put('sess:' + t, '1', { expirationTtl: 8 * 3600 });
+      return J({ token: t, ttl: 8 * 3600 });
+    }
+    const s = await auth(req, env);
+    if (!s) return J({ error: 'unauthorized' }, 401);
+    if (p === '/doubts' && req.method === 'GET') return new Response(await env.KV.get('doubts'), { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
+    if (p === '/answers' && req.method === 'GET') return J(JSON.parse(await env.KV.get('answers') || '{}'));
+    if (p === '/answer' && req.method === 'POST') {
+      let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
+      const id = String(b.id || ''); if (!/^T\d{3}$/.test(id)) return J({ error: 'id' }, 400);
+      const A = JSON.parse(await env.KV.get('answers') || '{}');
+      const cl = (v, n) => String(v ?? '').slice(0, n);
+      A[id] = { a: cl(b.a, 60), n: cl(b.n, 2000), pub: cl(b.pub, 1500), due: cl(b.due, 40), st: cl(b.st, 40), by: cl(b.by, 60), at: new Date().toISOString() };
+      await env.KV.put('answers', JSON.stringify(A));
+      return J({ ok: true, at: A[id].at });
+    }
+    if (p === '/logout' && req.method === 'POST') { const t = (req.headers.get('authorization') || '').replace('Bearer ', ''); await env.KV.delete('sess:' + t); return J({ ok: true }); }
+    return J({ error: 'not found' }, 404);
+  }
+};
