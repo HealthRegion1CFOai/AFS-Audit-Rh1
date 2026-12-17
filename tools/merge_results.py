@@ -41,7 +41,7 @@ def imgs(it,fl,fol,a):
             out.append((fn,f['name'].split('_')[0],pg+1))
     return out
 n=max(int(i['id'][1:]) for i in d['items']);newv={};cand=[]
-for rf in ('resultPhrae.json','resultNan.json','resultMhs.json'):
+for rf in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json'):
     if not os.path.exists(S+rf): print('ข้าม',rf);continue
     R=json.load(open(S+rf,encoding='utf-8'));newv.update(R['verdicts'])
     for x in R['doubts']:

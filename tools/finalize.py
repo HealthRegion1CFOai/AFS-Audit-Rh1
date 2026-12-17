@@ -32,7 +32,7 @@ S='C:/Users/LENOVO/AppData/Local/Temp/claude/s/529106065144/scratchpad/'
 V={}
 for f in ('verdictA.json','verdictB.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8')))
-for f in ('resultPhrae.json','resultNan.json','resultMhs.json'):
+for f in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8'))['verdicts'])
 d['verdicts']=V
 OK={'ตรง','ครบ','ถูกต้อง','ไม่ต้องมี'}
@@ -49,3 +49,4 @@ for k,c in d['checks'].items():
     elif 'ถูกต้องแต่มีข้อสังเกต' in vals: c['r']='ผ่านมีข้อสังเกต'
 json.dump(d,open(P,'w',encoding='utf-8'),ensure_ascii=False)
 print(len(d['items']),'items;',len(chk),'ช่องตรวจแล้ว ไม่มีข้อสงสัย')
+import subprocess,sys;subprocess.run([sys.executable,'tools/amts.py'],check=True)
