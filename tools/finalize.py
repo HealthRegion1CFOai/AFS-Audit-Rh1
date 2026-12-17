@@ -21,30 +21,25 @@ SSJ=[2100200154,2100200156,2100200158,2100200162,2100200164,2100200166,210020016
 SCOPE=SSJ+list(range(2100200326,2100200343))+list(range(2100200368,2100200375))
 doubt={(i['code'],i['acc']) for i in d['items']}
 chk={}
-try: LST=os.listdir(B)
-except OSError: LST=None
-for dirn in (LST or []):
-    code=dirn.split('_')[0]
-    if not code.isdigit() or int(code) not in SCOPE: continue
-    for accdir in os.listdir(B+dirn):
-        acc=accdir.split('_')[0]
-        if acc not in ACCF: continue
-        if (code,acc) in doubt: continue
-        fs=sorted(os.listdir(B+dirn+'\\'+accdir)) if os.path.isdir((B+dirn+'/'+accdir).replace('\\','/')) else []
-        chk[code+'|'+acc]={'r':'ผ่าน','files':[{'name':f,'path':B+dirn+'\\'+accdir+'\\'+f} for f in fs]}
-for k in ('2100200164|1102010101','2100200164|1102010102'):
-    chk[k]={'r':'ยังไม่ได้ตรวจ','note':'ไฟล์เงินยืมของ สสจ.น่านดาวน์โหลดไม่ได้ ณ 17 ธ.ค. 69','files':[]}
-d['checks']=chk if LST is not None else d.get('checks',{})
-if LST is None: print('แชร์เขตเข้าไม่ได้ — ใช้ checks เดิม')
-chk=d['checks']
+LOC='D:/AFS_ไฟล์เอกสารตรวจ/'
+def lst(code,acc):
+    try:
+        f=[n for n in os.listdir(LOC) if n.startswith(code+'_')][0];a=[n for n in os.listdir(LOC+f) if n.startswith(acc+'_')][0]
+        return [{'name':x,'path':B+f+'\\'+a+'\\'+x} for x in sorted(os.listdir(LOC+f+'/'+a))]
+    except Exception: return []
+d['checks']={}
 S='C:/Users/LENOVO/AppData/Local/Temp/claude/s/529106065144/scratchpad/'
 V={}
 for f in ('verdictA.json','verdictB.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8')))
+for f in ('resultPhrae.json','resultNan.json','resultMhs.json'):
+    if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8'))['verdicts'])
 d['verdicts']=V
 OK={'ตรง','ครบ','ถูกต้อง','ไม่ต้องมี'}
+for k in V:
+    if tuple(k.split('|')) in doubt: continue
+    d['checks'][k]={'r':'ผ่าน','files':lst(*k.split('|'))}
 for k,c in d['checks'].items():
-    if c['r'] in('ตรวจบางส่วน','พบข้อบกพร่อง','ผ่านมีข้อสังเกต') or (c['r']=='ยังไม่ได้ตรวจ' and k.split('|')[0]!='2100200164'): c['r']='ผ่าน';c.pop('note',None)
     v=V.get(k)
     if not v or c['r']=='ยังไม่ได้ตรวจ': continue
     vals=[v['ngf'],v['reg'],v['sign'],v['form']]
