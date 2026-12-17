@@ -16,6 +16,7 @@ async function init(){
 function lockUI(){$('#lock').style.display='';$('#main').style.display='none'}
 async function loadAdmin(){DB=await api('/doubts');ANS=await api('/answers');$('#lock').style.display='none';$('#main').style.display='';build()}
 async function login(){$('#err').textContent='กำลังตรวจสอบ…';try{const j=await api('/login',{method:'POST',body:JSON.stringify({pw:$('#pw').value})});TOK=j.token;sessionStorage.setItem('afs_tok',TOK);$('#pw').value='';$('#err').textContent='';await loadAdmin()}catch(e){$('#err').textContent=e.message=='429'?'ลองผิดหลายครั้ง กรุณารอ 15 นาที':e.message}}
+function chkFor(r,code){return DB&&DB.checks?DB.checks[key(r)+'|'+code]:null}
 function doubtsFor(r,code){if(!DB)return[];return DB.items.filter(x=>x.code===key(r)&&x.acc===code)}
 function build(){
  const provs=[...new Set(SH.rows.map(r=>r.prov))],types=[...new Set(SH.rows.map(r=>r.type))],chks=[...new Set(SH.rows.map(r=>r.chk))];
@@ -30,30 +31,33 @@ function render(){
  const cols=SH.cols.filter(a=>showAll||PRI.includes(a.code));
  const rows=SH.rows.filter(r=>(!q||(r.name+r.cc+r.disb).includes(q))&&(!p||r.prov===p)&&(!t||r.type===t)&&(!c||r.chk===c)&&(!s||(s==='done'&&r.ok>0)||(s==='fix'&&r.fx>0)||(s==='pub'&&cols.some(a=>pubFor(r,a.code).length))||(s==='dbt'&&cols.some(a=>doubtsFor(r,a.code).length))||(s==='dbtopen'&&cols.some(a=>doubtsFor(r,a.code).some(d=>!(ANS[d.id]||{}).a)))));
  const tot={u:rows.length,ok:rows.reduce((a,r)=>a+r.ok,0),fx:rows.reduce((a,r)=>a+r.fx,0),no:rows.reduce((a,r)=>a+r.no,0)};
- let extra=ADMIN&&DB?`<div>ข้อสงสัย<b>${DB.items.length}</b></div><div>ตอบแล้ว<b>${DB.items.filter(d=>(ANS[d.id]||{}).a).length}</b></div>`:`<div>รายการแจ้งแก้ไข<b>${PUB.length}</b></div>`;
- $('#stats').innerHTML=`<div>หน่วยที่แสดง<b>${tot.u}</b></div><div>ถูกต้องครบถ้วน<b>${tot.ok}</b></div><div>มีข้อแก้ไข<b>${tot.fx}</b></div><div>ไม่มีรายการบัญชี<b>${tot.no}</b></div>${extra}<div style="flex:1;min-width:230px" class="legend"><span class="s-ok">ถูกต้องครบถ้วน</span><span class="s-no">ไม่มีรายการบัญชี</span><span class="s-bad">ข้อแก้ไข</span><span class="s-ot">อื่น ๆ</span>${ADMIN?'<span style="outline:2px solid #f1b400">ข้อสงสัย</span><span style="outline:2px solid #1E8449">ตอบแล้ว</span>':'<span style="outline:2px solid #d35400">แจ้งแก้ไขโดยเขต</span>'}<div style="margin-top:4px">ข้อมูลจากชีตกองคลัง อ่าน ${esc(SH.read)} · ว่าง = ยังไม่ได้ตรวจ</div></div>`;
+ let extra=ADMIN&&DB?`<div>ช่องที่ AI ตรวจแล้ว<b>${Object.values(DB.checks||{}).filter(c=>c.r==='ผ่าน').length+new Set(DB.items.map(x=>x.code+x.acc)).size}</b></div><div>ข้อสงสัย<b>${DB.items.length}</b></div><div>ตอบแล้ว<b>${DB.items.filter(d=>(ANS[d.id]||{}).a).length}</b></div>`:`<div>รายการแจ้งแก้ไข<b>${PUB.length}</b></div>`;
+ $('#stats').innerHTML=`<div>หน่วยที่แสดง<b>${tot.u}</b></div><div>ถูกต้องครบถ้วน<b>${tot.ok}</b></div><div>มีข้อแก้ไข<b>${tot.fx}</b></div><div>ไม่มีรายการบัญชี<b>${tot.no}</b></div>${extra}<div style="flex:1;min-width:230px" class="legend"><span class="s-ok">ถูกต้องครบถ้วน</span><span class="s-no">ไม่มีรายการบัญชี</span><span class="s-bad">ข้อแก้ไข</span><span class="s-ot">อื่น ๆ</span>${ADMIN?'<span style="outline:2px solid #f1b400">ข้อสงสัย</span><span style="outline:2px solid #1E8449">ตอบแล้ว</span><span style="background:#1E8449;color:#fff">✓ AI ตรวจแล้ว ไม่พบประเด็น</span>':'<span style="outline:2px solid #d35400">แจ้งแก้ไขโดยเขต</span>'}<div style="margin-top:4px">ข้อมูลจากชีตกองคลัง อ่าน ${esc(SH.read)} · ว่าง = ยังไม่ได้ตรวจ</div></div>`;
  $('#tbl').innerHTML=`<thead><tr><th>จังหวัด</th><th>หน่วยเบิกจ่าย</th><th>ศูนย์ต้นทุน</th><th class="nm">ชื่อหน่วยงาน</th><th>ประเภท</th><th>ผู้ตรวจ</th><th>ผ่านรวม</th><th>แก้ไข</th><th>ไม่มีรายการบัญชี</th><th>คงตรวจ</th>${cols.map(a=>`<th>${a.code}<br><span class="mut">${esc(a.name)}</span></th>`).join('')}</tr></thead><tbody>${rows.map(r=>{
   const ss=r.type==='สสจ'||r.type==='สนข'||r.type==='รพศ'||r.type==='รพท';
   return `<tr class="${r.cc?'':'ss'}"><td>${esc(r.prov)}</td><td>${r.disb}</td><td>${r.cc}</td><td class="nm">${esc(r.name)}</td><td>${esc(r.type)}</td><td>${esc(r.chk)}</td><td class="num">${r.ok}</td><td class="num">${r.fx}</td><td class="num">${r.no}</td><td class="num">${r.todo}</td>${cols.map(a=>{
    const v=r.v[a.code]||'',d=doubtsFor(r,a.code),pb=pubFor(r,a.code);
    const done=d.length&&d.every(x=>(ANS[x.id]||{}).a);
    let k=cls(v),extra='';
+   const ck=ADMIN&&!d.length?chkFor(r,a.code):null;
    if(ADMIN&&d.length){k+=' dbt'+(done?' done':'');extra=` data-d="1"`}
+   else if(ck){k+=' chk'+(ck.r==='ผ่าน'?'':' wait');extra=` data-c="1"`}
    else if(!ADMIN&&pb.length){k+=' pubm';extra=` data-p="1"`}
-   return `<td class="st ${k}"${extra} data-k="${key(r)}" data-a="${a.code}">${esc(v)}${ADMIN&&d.length?`<span class="badge">✱${d.length}</span>`:''}${!ADMIN&&pb.length?'<span class="badge" style="background:#d35400;color:#fff">แจ้งแก้</span>':''}</td>`}).join('')}</tr>`}).join('')}</tbody>`;
- document.querySelectorAll('td[data-d],td[data-p]').forEach(td=>td.onclick=()=>openCell(td.dataset.k,td.dataset.a));
+   return `<td class="st ${k}"${extra} data-k="${key(r)}" data-a="${a.code}">${esc(v)}${ADMIN&&d.length?`<span class="badge">✱${d.length}</span>`:''}${ck?`<span class="badge" style="background:${ck.r==='ผ่าน'?'#1E8449':'#7f8c8d'};color:#fff">${ck.r==='ผ่าน'?'✓ AI ตรวจแล้ว':'⏳ ยังไม่ได้ตรวจ'}</span>`:''}${!ADMIN&&pb.length?'<span class="badge" style="background:#d35400;color:#fff">แจ้งแก้</span>':''}</td>`}).join('')}</tr>`}).join('')}</tbody>`;
+ document.querySelectorAll('td[data-d],td[data-p],td[data-c]').forEach(td=>td.onclick=()=>openCell(td.dataset.k,td.dataset.a));
 }
 function openCell(k,a){const r=SH.rows.find(x=>key(x)===k);const col=SH.cols.find(x=>x.code===a);
  const head=`<div class="row"><span class="big">${esc(r.name)}</span><span class="tag">${esc(r.type)}</span><span class="tag">${a} ${esc(col.name)}</span></div><div class="mut">สถานะในชีตกองคลัง: <b>${esc(r.v[a]||'ว่าง (ยังไม่ได้ตรวจ)')}</b> · รหัส ${esc(key(r))}</div>`;
  let body='';
- if(ADMIN){body=doubtsFor(r,a).map(dq).join('')}
+ if(ADMIN){const ds=doubtsFor(r,a);body=ds.length?ds.map(dq).join(''):chkBody(chkFor(r,a))}
  else body=pubFor(r,a).map(x=>`<div class="dq"><b>${esc(x.id)}</b><p>${esc(x.text)}</p><div class="mut">กำหนดแก้ ${esc(x.due||'-')} · สถานะ <b>${esc(x.status)}</b></div></div>`).join('')+`<p class="mut">ให้แก้ไขในระบบ AFS (finance-afs.moph.go.th) แล้วแจ้งเจ้าหน้าที่เขตเพื่อปิดรายการ</p>`;
  $('#modal').innerHTML=`<div class="box">${head}${body}<div class="row"><button class="btn pri" id="mc">ปิด</button></div></div>`;$('#modal').style.display='block';$('#mc').onclick=()=>$('#modal').style.display='none';
  document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy);b.textContent='คัดลอกแล้ว ✓'});
 }
+function chkBody(c){if(!c)return'';return `<div class="dq"><div class="row"><b>ผลตรวจของ AI</b><span class="tag">${c.r==='ผ่าน'?'ตรวจแล้ว ไม่พบประเด็นที่ต้องถาม':'ยังไม่ได้ตรวจ'}</span></div><p>${c.r==='ผ่าน'?'AI เปิดตรวจเอกสารของหน่วยนี้แล้ว ยอดตรง NGF รูปแบบ/ลายเซ็นตามแบบฟอร์ม และ (ถ้ามียอด) มีทะเบียนคุมที่ยอดตรง — ยังไม่ได้เทียบกับหน้าจอ AFS':esc(c.note||'')}</p>${(c.files||[]).length?`<div class="mut"><b>ไฟล์ที่หน่วยแนบ (${c.files.length})</b> — คัดลอกพาธไปเปิดใน File Explorer (ต้องต่อ VPN สนง.)</div><div class="row">${c.files.map(f=>`<button class="btn" style="min-height:34px;font-weight:400;font-size:13px" data-copy="${esc(f.path)}">📄 ${esc(f.name.replace(/_[A-Za-z0-9_-]{8}(?=\.)/,''))}</button>`).join('')}</div>`:''}<div class="mut">ถ้าพบว่า AI ตรวจพลาด แจ้งให้ AI ตรวจซ้ำได้</div></div>`}
 const OPT=['ยืนยันว่าผิด – แจ้งหน่วย','ไม่ใช่ข้อผิด','ต้องถามหน่วยก่อน','ให้ AI ดูภาพใหม่','เป็นกติกาทั่วไป'];
 function dq(x){const a=ANS[x.id]||{};return `<div class="dq" id="q${x.id}"><div class="row"><b>${x.id}</b><span class="tag">${esc(x.type)}</span><span class="tag">มั่นใจ${esc(x.conf)}</span>${x.diff?`<span class="tag">ยอดที่เกี่ยวข้อง ${Number(x.diff).toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</span>`:''}</div>
- <p><b>คำถามจาก AI:</b> ${esc(x.q)}</p><p><b>ข้อสังเกต:</b> ${esc(x.obs)}</p><div class="mut">เหตุผลตามชีตกองคลัง: ${esc(x.reason)}</div>
+ <p style="white-space:pre-line"><b>คำถามจาก AI:</b> ${esc(x.q)}</p><p><b>ข้อสังเกต:</b> ${esc(x.obs)}</p><div class="mut">เหตุผลตามชีตกองคลัง: ${esc(x.reason)}</div>
  ${x.imgs.length?`<div class="thumbs">${x.imgs.map(i=>`<figure style="margin:0"><img src="${i.src}" alt=""><figcaption class="mut" style="max-width:230px">${esc(i.cap)}</figcaption></figure>`).join('')}</div>`:'<div class="mut">ไม่แนบภาพ (เอกสารมีชื่อผู้ยืม/ผู้ป่วย) — เปิดดูใน AFS หรือไฟล์ในแชร์เขต</div>'}
  <div class="row"><a class="btn" href="${AFS}" target="_blank" rel="noopener">เปิดรายงานใน AFS</a><button class="btn" data-copy="${esc(x.share)}">คัดลอกพาธโฟลเดอร์ในแชร์เขต</button></div>
  ${(x.files||[]).length?`<div class="mut"><b>ไฟล์ที่หน่วยแนบ (${x.files.length}) — คัดลอกพาธแล้ววางใน File Explorer / Win+R (ต้องต่อ VPN สนง.):</b></div><div class="row">${x.files.map(f=>`<button class="btn" style="min-height:34px;font-weight:400;font-size:13px" data-copy="${esc(f.path)}">📄 ${esc(f.name.replace(/_[A-Za-z0-9_-]{8}(?=\.)/,''))}</button>`).join('')}</div>`:'<div class="mut">ไม่มีไฟล์แนบในแชร์เขตสำหรับบัญชีนี้</div>'}
