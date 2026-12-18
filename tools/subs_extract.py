@@ -1,9 +1,9 @@
 # อ่านผลสำรวจ AFS (transaction-v2 ต่อหน่วย) -> out/subs.json : แถวย่อยของ 6 หมวดบัญชี (เฉพาะแถวที่ยอด != 0 + แม่ของมัน)
 # ใช้: python tools/subs_extract.py <โฟลเดอร์ survey> [YYYY-MM-DD ที่ดึง]
-import json,sys,glob,os
+import json,sys,glob,os,base64,re
 src=sys.argv[1];asof=sys.argv[2] if len(sys.argv)>2 else ''
 A={'1101020501','1102010101','1102010102','1102010108','1102050101','1102050102'}
-out={};tot=0
+out={};tot=0;LK={}
 for f in glob.glob(os.path.join(src,'*.json')):
     code=os.path.basename(f)[:-5];j=json.load(open(f,encoding='utf-8'));rows=j if isinstance(j,list) else list(j.values())
     for a in A:
@@ -18,5 +18,18 @@ for f in glob.glob(os.path.join(src,'*.json')):
         rs=[[r['accountCode'],' '.join(r['accountName'].split()),r['depth'],round(r['amount'] or 0,2)] for r in grp if r['accountCode'] in keep]
         out[f'{code}|{a}']={'top':round((top or {}).get('amount') or 0,2),'ngf':round((top or {}).get('gfmisAmount') or 0,2),'n0':len([r for r in grp if r['accountCode']!=a and r['depth']==1]),'rows':sorted(rs,key=lambda x:x[0])}
         tot+=len(rs)
-json.dump({'asof':asof,'cells':out},open('out/subs.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
+        # ลิงก์เอกสารแนบทุกแถวของบัญชีนี้ (ไม่ซ้ำตาม id)
+        seen={};
+        for r in grp:
+            if not r.get('attachmentLink'):continue
+            for x in json.loads(r['attachmentLink']):
+                try:u=base64.b64decode(x['url']).decode() if x.get('type')=='link' else x['url']
+                except Exception:continue
+                m=re.search(r'/(?:d|folders)/([\w-]{15,})',u);fid=m.group(1) if m else u
+                kd='sheet' if 'spreadsheets' in u else 'folder' if '/folders/' in u else 'file' if 'drive.google.com/file' in u else 'doc' if 'document' in u else 'other'
+                e=seen.setdefault(fid,{'u':u.split('?')[0] if kd!='other' else u,'k':kd,'n':[]})
+                nm=' '.join(r['accountName'].split())
+                if nm not in e['n'] and len(e['n'])<3:e['n'].append(nm)
+        if seen:LK[f'{code}|{a}']=list(seen.values())
+json.dump({'asof':asof,'cells':out,'links':LK},open('out/subs.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 print(len(out),'cells',tot,'rows',os.path.getsize('out/subs.json')//1024,'KB')

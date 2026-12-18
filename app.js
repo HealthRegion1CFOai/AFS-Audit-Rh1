@@ -75,11 +75,13 @@ function draftInit(SC){MDIRTY=false;let n=0;document.querySelectorAll('#modal te
 function openCell(k,a){const r=SH.rows.find(x=>key(x)===k);const col=SH.cols.find(x=>x.code===a);
  const head=`<div class="row"><span class="big">${esc(r.name)}</span><span class="tag">${esc(r.type)}</span><span class="tag">${a} ${esc(col.name)}</span></div><div class="mut">สถานะในชีตกองคลัง: <b>${esc(r.v[a]||'ว่าง (ยังไม่ได้ตรวจ)')}</b> · รหัส ${esc(key(r))}</div>`;
  let body='';
- if(ADMIN){const ds=doubtsFor(r,a);body=subsBox(r,a)+markBox(r,a)+propBox(r,a)+vbox(r,a)+(ds.length?ds.map(dq).join(''):chkBody(chkFor(r,a)))}
+ if(ADMIN){const ds=doubtsFor(r,a);body=subsBox(r,a)+linkBox(r,a)+markBox(r,a)+propBox(r,a)+vbox(r,a)+(ds.length?ds.map(dq).join(''):chkBody(chkFor(r,a)))}
  else body=pubFor(r,a).map(x=>`<div class="dq"><b>${esc(x.id)}</b><p>${esc(x.text)}</p><div class="mut">กำหนดแก้ ${esc(x.due||'-')} · สถานะ <b>${esc(x.status)}</b></div></div>`).join('')+`<p class="mut">ให้แก้ไขในระบบ AFS (finance-afs.moph.go.th) แล้วแจ้งเจ้าหน้าที่เขตเพื่อปิดรายการ</p>`;
  $('#modal').innerHTML=`<div class="box">${head}${body}<div class="row"><button class="btn pri" id="mc">ปิด</button></div></div>`;$('#modal').style.display='block';$('#mc').onclick=()=>{if(MDIRTY&&!confirm('มีข้อความที่ยังไม่ได้บันทึก — ปิดหรือไม่? (ร่างจะถูกเก็บไว้)'))return;$('#modal').style.display='none'};draftInit(k+'|'+a);
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openDoc(b.dataset.open));document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy);b.textContent='คัดลอกแล้ว ✓'});
 }
+function linkBox(r,a){const L=DB&&DB.links&&DB.links[key(r)+'|'+a];if(!L||!L.length)return'';const ic={file:'📄 ไฟล์ Drive',sheet:'📊 Google Sheets',folder:'📁 โฟลเดอร์ Drive',doc:'📝 Google Docs',other:'🔗 ลิงก์ภายนอก'};
+ return `<div style="margin:8px 0;padding:10px 12px;background:#f4f8ff;border-left:4px solid #2874A6;font-size:14px"><b>เอกสารแนบใน AFS (กดเปิดดูต้นฉบับ ${L.length} ลิงก์)</b> <span class="mut">· บางลิงก์ต้องมีสิทธิ์ Google · แถวบัญชีย่อยมักแนบทะเบียนคุมเป็น Google Sheets</span><ol style="margin:6px 0 0 18px;padding:0">${L.map(x=>`<li><a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${ic[x.k]||ic.other}</a> <span class="mut">${esc(x.n.join(' · '))}</span></li>`).join('')}</ol></div>`}
 function subsBox(r,a){const s=DB&&DB.subs&&DB.subs[key(r)+'|'+a];if(!s)return'';
  const f=n=>Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}),z=n=>Math.abs(n)<0.005;
  const d1=s.rows.filter(x=>x[2]===1),d2=s.rows.filter(x=>x[2]===2),age=d2.length>0;
