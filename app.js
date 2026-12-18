@@ -41,10 +41,10 @@ function render(){
   const ss=r.type==='สสจ'||r.type==='สนข'||r.type==='รพศ'||r.type==='รพท';
   return `<tr class="${r.cc?'':'ss'}"><td>${esc(r.prov)}</td><td>${r.disb}</td><td>${r.cc}</td><td class="nm">${esc(r.name)}</td><td>${esc(r.type)}</td><td>${esc(r.chk)}</td><td class="num">${r.ok}</td><td class="num">${r.fx}</td><td class="num">${r.no}</td><td class="num">${r.todo}</td>${cols.map(a=>{
    const v=r.v[a.code]||'',d=doubtsFor(r,a.code),pb=pubFor(r,a.code);
-   const done=d.length&&d.every(x=>(ANS[x.id]||{}).a);
+   const ansOf=x=>(ANS[x.id]||{}).a,done=d.length&&d.every(x=>['ไม่ใช่ข้อผิด','เป็นกติกาทั่วไป'].includes(ansOf(x))),conf=d.some(x=>ansOf(x)==='ยืนยันว่าผิด – แจ้งหน่วย');
    let k=cls(v),extra='';
    const ck=ADMIN&&!d.length?chkFor(r,a.code):null;
-   if(ADMIN&&d.length){k+=' dbt'+(done?' done':'');extra=` data-d="1"`}
+   if(ADMIN&&d.length){k+=' dbt'+(conf?' conf':done?' done':'');extra=` data-d="1"`}
    else if(ck){k+=' chk'+(ck.r==='ผ่าน'||ck.r==='ผ่านมีข้อสังเกต'?'':ck.r==='พบข้อบกพร่อง'?' bad':' wait');extra=` data-c="1"`}
    else if(!ADMIN&&pb.length){k+=' pubm';extra=` data-p="1"`}
    return `<td class="st ${k}"${extra} data-k="${key(r)}" data-a="${a.code}">${esc(v)||((r.z||[]).includes(a.code)?'<span class="zzl">0 ทั้งคู่<br>(ไม่มียอด)'+zatt(r,a.code)+'</span>':(ck||(ADMIN&&d.length)||pb.length?'':'<span class="nyl">ยังไม่ได้ตรวจ</span>'))}${ADMIN&&d.length?`<span class="badge">✱${d.length}</span>`:''}${ck?`<span class="badge" style="background:${ck.r==='ผ่าน'?'#1E8449':ck.r==='ผ่านมีข้อสังเกต'?'#b9770e':ck.r==='พบข้อบกพร่อง'?'#C0392B':ck.r==='รอสอบถามกองคลัง'?'#d35400':'#7f8c8d'};color:#fff">${ck.r==='ผ่าน'?'✓ ถูกต้องครบถ้วน':ck.r==='ผ่านมีข้อสังเกต'?'✓ ถูกต้อง (มีข้อสังเกต)':ck.r==='พบข้อบกพร่อง'?'✗ พบข้อบกพร่อง':ck.r==='รอสอบถามกองคลัง'?'? รอสอบถามกองคลัง':ck.r==='ตรวจบางส่วน'?'◐ ตรวจบางส่วน':'⏳ ยังไม่ได้ตรวจ'}</span>`:''}${!ADMIN&&pb.length?'<span class="badge" style="background:#d35400;color:#fff">แจ้งแก้</span>':''}</td>`}).join('')}</tr>`}).join('')}</tbody>`;
