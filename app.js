@@ -75,7 +75,7 @@ function draftInit(SC){MDIRTY=false;let n=0;document.querySelectorAll('#modal te
 function openCell(k,a){const r=SH.rows.find(x=>key(x)===k);const col=SH.cols.find(x=>x.code===a);
  const head=`<div class="row"><span class="big">${esc(r.name)}</span><span class="tag">${esc(r.type)}</span><span class="tag">${a} ${esc(col.name)}</span></div><div class="mut">สถานะในชีตกองคลัง: <b>${esc(r.v[a]||'ว่าง (ยังไม่ได้ตรวจ)')}</b> · รหัส ${esc(key(r))}</div>`;
  let body='';
- if(ADMIN){const ds=doubtsFor(r,a);body=markBox(r,a)+propBox(r,a)+vbox(r,a)+subsBox(r,a)+(ds.length?ds.map(dq).join(''):chkBody(chkFor(r,a)))}
+ if(ADMIN){const ds=doubtsFor(r,a);body=subsBox(r,a)+markBox(r,a)+propBox(r,a)+vbox(r,a)+(ds.length?ds.map(dq).join(''):chkBody(chkFor(r,a)))}
  else body=pubFor(r,a).map(x=>`<div class="dq"><b>${esc(x.id)}</b><p>${esc(x.text)}</p><div class="mut">กำหนดแก้ ${esc(x.due||'-')} · สถานะ <b>${esc(x.status)}</b></div></div>`).join('')+`<p class="mut">ให้แก้ไขในระบบ AFS (finance-afs.moph.go.th) แล้วแจ้งเจ้าหน้าที่เขตเพื่อปิดรายการ</p>`;
  $('#modal').innerHTML=`<div class="box">${head}${body}<div class="row"><button class="btn pri" id="mc">ปิด</button></div></div>`;$('#modal').style.display='block';$('#mc').onclick=()=>{if(MDIRTY&&!confirm('มีข้อความที่ยังไม่ได้บันทึก — ปิดหรือไม่? (ร่างจะถูกเก็บไว้)'))return;$('#modal').style.display='none'};draftInit(k+'|'+a);
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openDoc(b.dataset.open));document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy);b.textContent='คัดลอกแล้ว ✓'});
