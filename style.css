@@ -38,3 +38,6 @@ td.dbt.conf.ex{outline-color:#2874A6;background-image:linear-gradient(#d6eaf8,#d
 .stc{display:block;margin-top:2px;font-size:11px;font-weight:700;padding:1px 5px;border-radius:8px;color:#fff;width:fit-content}
 .stc.s0{background:#7f8c8d}.stc.s1{background:#d35400}.stc.s2{background:#2874A6}.stc.s3{background:#1E8449}
 .lg{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;margin:6px 12px}.lg span{display:inline-flex;align-items:center;gap:5px}.lg i{width:16px;height:16px;border-radius:4px;border:3px solid;display:inline-block}
+
+td.zok{background:#d3f3de!important}
+td.zok .zzl{color:#145a32}
