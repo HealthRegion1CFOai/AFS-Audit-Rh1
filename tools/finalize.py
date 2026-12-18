@@ -54,6 +54,9 @@ for k in V:
 for k,c in d['checks'].items():
     v=V.get(k)
     if not v or c['r']=='ยังไม่ได้ตรวจ': continue
+    # กติกา 18 ธ.ค.69 (ผู้ใช้): แบบฟอร์มไม่ตรงมาตรฐาน = ให้ จนท.เขตพิจารณา ปีแรกอนุโลมได้ -> เป็นข้อสังเกต ไม่ใช่ข้อบกพร่อง
+    if v['form'] not in OK and v['form'] not in ('ไม่ได้ตรวจ','ถูกต้องแต่มีข้อสังเกต','ยังไม่ผ่าน มีข้อสงสัย'):
+        v['form_note']='[แบบฟอร์มไม่ตรงมาตรฐาน — ให้ จนท.สำนักงานเขตพิจารณา (ปีแรก อาจอนุโลมได้)] '+str(v['form'])+' '+str(v.get('form_note',''));v['form']='ถูกต้องแต่มีข้อสังเกต'
     vals=[v['ngf'],v['reg'],v['sign'],v['form']]
     if v['ngf']=='ไม่มี' and all(x=='ไม่ได้ตรวจ' for x in vals[1:]): c['r']='ผ่าน';c['note']='NGF = 0 ไม่มียอดคงเหลือ จึงไม่ต้องมีเอกสาร (ไม่ใช่ข้อบกพร่อง)'
     elif all(x=='ไม่ได้ตรวจ' for x in vals): c['r']='ยังไม่ได้ตรวจ';c['note']='ยังไม่มีผลตรวจบัญชีนี้ของหน่วยนี้ (ไฟล์ผลตรวจเดิมไม่ครอบคลุม)'
@@ -71,3 +74,5 @@ subprocess.run([sys.executable,'tools/files_sel.py'],check=True)
 subprocess.run([sys.executable,'tools/zatt.py'],check=True)
 subprocess.run([sys.executable,'tools/learn.py'],check=True)
 subprocess.run([sys.executable,'tools/propose.py'],check=True)
+
+subprocess.run([sys.executable,'tools/split_kv.py'],check=True)
