@@ -6,6 +6,7 @@ sq={tuple(k.split('|')) for k in d.get('signq',[])}
 n=0
 for it in d['items']:
     if it['type']!='ลายเซ็น' or (it['code'],it['acc']) not in sq: continue
+    it['grp']='SIGNQ'
     obs=it['q'].split('สิ่งที่ AI พบ:')[1].split('\n')[0].strip() if 'สิ่งที่ AI พบ:' in it['q'] else ''
     it['q']=(it['q'].split('\n')[0]+"\nสถานะ: ⚠ ยังไม่ผ่าน มีข้อสงสัย — รอเจ้าหน้าที่เขตสอบถามกองคลัง (ยังไม่แจ้งหน่วย)\n"
       "สิ่งที่ AI พบ:"+(' '+obs if obs else '')+"\n"

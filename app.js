@@ -79,7 +79,7 @@ function fbtn(f){const nm=esc(f.name.replace(/_[A-Za-z0-9_-]{8}(?=\.)/,''));cons
 async function openDoc(k){const w=window.open('','_blank');try{const r=await fetch(API+'/file/'+k,{headers:{authorization:'Bearer '+TOK}});if(!r.ok)throw new Error(r.status===401?'หมดเวลาเข้าสู่ระบบ ให้ล็อกอินใหม่':'HTTP '+r.status);const b=await r.blob();w.location=URL.createObjectURL(b)}catch(e){if(w)w.close();alert('เปิดไฟล์ไม่สำเร็จ: '+e.message)}}
 function zatt(r,c){const n=ADMIN?(DB&&DB.zatt?DB.zatt[(r.cc||r.disb)+'|'+c]:undefined):(r.za||{})[c];if(n===undefined)return'';if(n>0)return'<br><b>มีเอกสารแนบ '+n+' ไฟล์</b>';return n===0?(ADMIN?'<br>ไม่มีเอกสารแนบ':'<br>ไม่พบเอกสารแนบ (ตามสำเนาที่ตรวจ)'):(ADMIN?'<br>ไม่พบโฟลเดอร์หน่วยในสำเนา':'<br>ยังไม่มีข้อมูลเอกสารแนบ')}
 const STC={'ยังไม่แจ้ง':'s0','แจ้งแล้ว':'s1','หน่วยชี้แจงแล้ว':'s2','ปิด':'s3'};
-const grpKey=x=>x.type+'|'+String(x.reason||'').replace(/[0-9][0-9,\.]*/g,'#').slice(0,70);
+const grpKey=x=>x.grp||x.type+'|'+String(x.reason||'').replace(/[0-9][0-9,\.]*/g,'#').slice(0,70);
 const sameGrp=x=>(DB?DB.items:[]).filter(y=>y.id!==x.id&&grpKey(y)===grpKey(x)&&!(ANS[y.id]||{}).a);
 const OPT=['ยืนยันว่าผิด – แจ้งหน่วย','ไม่ใช่ข้อผิด','หน่วยแก้แล้ว (ให้ AI ตรวจซ้ำ)','ต้องถามหน่วยก่อน','ให้ AI ดูภาพใหม่','เป็นกติกาทั่วไป'];
 function dq(x){const a=ANS[x.id]||{};return `<div class="dq" id="q${x.id}"><div class="row"><b>${x.id}</b><span class="tag">${esc(x.type)}</span><span class="tag">มั่นใจ${esc(x.conf)}</span>${x.diff?`<span class="tag">ยอดที่เกี่ยวข้อง ${Number(x.diff).toLocaleString('th-TH',{minimumFractionDigits:2})} บาท</span>`:''}</div>
