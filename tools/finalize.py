@@ -75,4 +75,5 @@ subprocess.run([sys.executable,'tools/zatt.py'],check=True)
 subprocess.run([sys.executable,'tools/learn.py'],check=True)
 subprocess.run([sys.executable,'tools/propose.py'],check=True)
 
+subprocess.run([sys.executable,'tools/subs.py'],check=True)
 subprocess.run([sys.executable,'tools/split_kv.py'],check=True)

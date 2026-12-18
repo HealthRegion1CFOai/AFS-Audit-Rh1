@@ -75,11 +75,20 @@ function draftInit(SC){MDIRTY=false;let n=0;document.querySelectorAll('#modal te
 function openCell(k,a){const r=SH.rows.find(x=>key(x)===k);const col=SH.cols.find(x=>x.code===a);
  const head=`<div class="row"><span class="big">${esc(r.name)}</span><span class="tag">${esc(r.type)}</span><span class="tag">${a} ${esc(col.name)}</span></div><div class="mut">สถานะในชีตกองคลัง: <b>${esc(r.v[a]||'ว่าง (ยังไม่ได้ตรวจ)')}</b> · รหัส ${esc(key(r))}</div>`;
  let body='';
- if(ADMIN){const ds=doubtsFor(r,a);body=markBox(r,a)+propBox(r,a)+vbox(r,a)+(ds.length?ds.map(dq).join(''):chkBody(chkFor(r,a)))}
+ if(ADMIN){const ds=doubtsFor(r,a);body=markBox(r,a)+propBox(r,a)+vbox(r,a)+subsBox(r,a)+(ds.length?ds.map(dq).join(''):chkBody(chkFor(r,a)))}
  else body=pubFor(r,a).map(x=>`<div class="dq"><b>${esc(x.id)}</b><p>${esc(x.text)}</p><div class="mut">กำหนดแก้ ${esc(x.due||'-')} · สถานะ <b>${esc(x.status)}</b></div></div>`).join('')+`<p class="mut">ให้แก้ไขในระบบ AFS (finance-afs.moph.go.th) แล้วแจ้งเจ้าหน้าที่เขตเพื่อปิดรายการ</p>`;
  $('#modal').innerHTML=`<div class="box">${head}${body}<div class="row"><button class="btn pri" id="mc">ปิด</button></div></div>`;$('#modal').style.display='block';$('#mc').onclick=()=>{if(MDIRTY&&!confirm('มีข้อความที่ยังไม่ได้บันทึก — ปิดหรือไม่? (ร่างจะถูกเก็บไว้)'))return;$('#modal').style.display='none'};draftInit(k+'|'+a);
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openDoc(b.dataset.open));document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy);b.textContent='คัดลอกแล้ว ✓'});
 }
+function subsBox(r,a){const s=DB&&DB.subs&&DB.subs[key(r)+'|'+a];if(!s)return'';
+ const f=n=>Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}),z=n=>Math.abs(n)<0.005;
+ const d1=s.rows.filter(x=>x[2]===1),d2=s.rows.filter(x=>x[2]===2),age=d2.length>0;
+ let t1=0,bad=0;const body=d1.map(x=>{t1+=x[3];const k=d2.filter(y=>y[0].startsWith(x[0]+'-')),ag=[1,2,3].map(i=>{const y=k.find(q=>q[0]===x[0]+'-0'+i);return y?y[3]:0}),sm=ag.reduce((u,v)=>u+v,0),w=age&&Math.abs(sm-x[3])>0.5;if(w)bad++;
+  return `<tr><td>${esc(x[1])} <span class="mut">${x[0].slice(11)||x[0].slice(10)}</span></td>${age?ag.map(v=>`<td class="r">${z(v)?'-':f(v)}</td>`).join(''):''}<td class="r"><b>${f(x[3])}</b>${w?' <span title="ผลรวมช่วงอายุไม่เท่ายอดรายการ" style="color:#c0392b">⚠</span>':''}</td></tr>`}).join('');
+ const gap=s.top-t1,warn=!z(gap)&&d1.length;
+ return `<div style="margin:8px 0;padding:10px 12px;background:#fffdf5;border-left:4px solid #b9770e;font-size:14px"><b>ยอด "รายละเอียดประกอบ" ที่หน่วยกรอกใน AFS แยกตามหมวดย่อย</b> <span class="mut">(ใช้เป็นฐานเทียบกับตารางในเอกสารแนบ · ดึงจาก AFS ${esc(DB.subsAsof||'')}${s.n0?' · ซ่อนรายการย่อยที่เป็น 0.00':''})</span>
+ ${d1.length?`<table class="sbt" style="margin:6px 0;width:100%"><thead><tr><th style="text-align:left">รายการ</th>${age?'<th>อายุ &lt;3 เดือน</th><th>3–12 เดือน</th><th>&gt;12 เดือน</th>':''}<th>รวม</th></tr></thead><tbody>${body}<tr><td><b>รวมรายการย่อย</b></td>${age?'<td></td><td></td><td></td>':''}<td class="r"><b>${f(t1)}</b></td></tr></tbody></table>`:'<div class="mut">ไม่มีรายการย่อยที่มียอด</div>'}
+ <div>ยอดรวม รายละเอียดประกอบ: <b>${f(s.top)}</b> · NGF: <b>${f(s.ngf)}</b> · ผลต่าง <b>${f(s.ngf-s.top)}</b>${warn?` · <span style="color:#c0392b">⚠ ผลรวมรายการย่อยต่างจากยอดรวม ${f(gap)}</span>`:''}${bad?` · <span style="color:#c0392b">⚠ ${bad} รายการที่ช่วงอายุรวมไม่เท่ายอด</span>`:''}</div></div>`}
 function vbox(r,a){const v=DB&&DB.verdicts&&DB.verdicts[key(r)+'|'+a];if(!v)return'';
  const ic=x=>/^(ตรง|ครบ|ถูกต้อง|ไม่ต้องมี)$/.test(x)?'✅':/^ถูกต้องแต่/.test(x)?'🟡':x==='ไม่ได้ตรวจ'?'⚪':/^ยังไม่ผ่าน/.test(x)?'🟠':'❌';
  const f2=n=>Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
