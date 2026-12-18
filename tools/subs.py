@@ -11,5 +11,10 @@ if os.path.exists('out/subs.json'):
             v=ST.get(x['u'])
             if v and v.get('why'):x['bad']=v['why'];nb+=1
             elif v and v['k']=='folder':x['note']='โฟลเดอร์ — เปิดได้ แต่ AI ยังไม่ได้อ่านไฟล์ข้างใน (ให้เจ้าหน้าที่เปิดดู)'
-    print('bad links',nb)
+    dl=json.load(open('out/links_delta.json',encoding='utf-8')) if os.path.exists('out/links_delta.json') else {}
+    d['linkDelta']=dl
+    for k,v in dl.items():
+        for x in d['links'].get(k,[]):
+            if x['u'] in v.get('new',[]):x['isnew']=True
+    print('bad links',nb,'delta cells',len(dl))
     json.dump(d,open(P,'w',encoding='utf-8'),ensure_ascii=False);print('subs',len(s['cells']),'cells asof',s['asof'])

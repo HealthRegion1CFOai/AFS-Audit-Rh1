@@ -27,9 +27,10 @@ for f in glob.glob(os.path.join(src,'*.json')):
                 except Exception:continue
                 m=re.search(r'/(?:d|folders)/([\w-]{15,})',u);fid=m.group(1) if m else u
                 kd='sheet' if 'spreadsheets' in u else 'folder' if '/folders/' in u else 'file' if 'drive.google.com/file' in u else 'doc' if 'document' in u else 'other'
-                e=seen.setdefault(fid,{'u':u.split('?')[0] if kd!='other' else u,'k':kd,'n':[]})
+                e=seen.setdefault(fid,{'u':u.split('?')[0] if kd!='other' else u,'k':kd,'n':[],'r':[]})
                 nm=' '.join(r['accountName'].split())
                 if nm not in e['n'] and len(e['n'])<3:e['n'].append(nm)
+                if len(e['r'])<14 and r['accountCode'] not in [q[0] for q in e['r']]:e['r'].append([r['accountCode'],r['depth'],round(r['amount'] or 0,2)])
         if seen:LK[f'{code}|{a}']=list(seen.values())
 json.dump({'asof':asof,'cells':out,'links':LK},open('out/subs.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 print(len(out),'cells',tot,'rows',os.path.getsize('out/subs.json')//1024,'KB')
