@@ -21,6 +21,7 @@ for (c,a),fs in cells.items():
         try: pg=len(fitz.open(lp))
         except Exception: continue
         if a!='1101020501' and not (0<pg<=4): continue
+        if os.path.getsize(lp)>24*1024*1024: continue   # KV จำกัด 25 MiB
         k=hashlib.sha1(p.encode('utf-8')).hexdigest()[:16]
         idx[p]={'k':k,'pg':pg,'kb':os.path.getsize(lp)//1024};up.append({'k':k,'lp':lp})
 d['fileidx']=idx
