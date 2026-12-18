@@ -59,7 +59,7 @@ export default {
     if (p === '/mark' && req.method === 'POST') {            // เจ้าหน้าที่เขตยืนยันผลตรวจรายช่อง (หน่วย×บัญชี)
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
       const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
-      const st = String(b.s || ''); if (st && !['ถูกต้องครบถ้วน', 'แก้ไขเรียบร้อยแล้ว'].includes(st)) return J({ error: 'status' }, 400);
+      const st = String(b.s || ''); if (st && !['ถูกต้องครบถ้วน','แนบเอกสารไม่ครบถ้วน','ไม่แนบเอกสาร','เอกสารไม่มีลายเซ็นผู้จัดทำ/ผู้รับรอง','ไม่แนบแบบสรุป (สสจ.)','ไม่แนบแบบสรุปรายละเอียดประกอบรายงานการเงิน','กรอกจำนวนเงินไม่ถูกต้อง','ไม่มีรายการบัญชี','อื่น ๆ','แก้ไขเรียบร้อยแล้ว'].includes(st)) return J({ error: 'status' }, 400);
       const M = JSON.parse(await env.KV.get('marks') || '{}'), cl = (v, n) => String(v ?? '').slice(0, n);
       if (!st) delete M[k]; else M[k] = { s: st, n: cl(b.n, 500), by: cl(b.by, 60), at: new Date().toISOString() };
       await env.KV.put('marks', JSON.stringify(M));
