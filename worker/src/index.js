@@ -44,7 +44,8 @@ export default {
     }
     const s = await auth(req, env);
     if (!s) return J({ error: 'unauthorized' }, 401);
-    if (p === '/doubts' && req.method === 'GET') return new Response(await env.KV.get('doubts'), { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
+    if (p === '/imgstore' && req.method === 'GET') return new Response(await env.KV.get('imgstore') || '{}', { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
+    if (p === '/doubts' && req.method === 'GET') return new Response(await env.KV.get('doubts_main') || await env.KV.get('doubts'), { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
     if (p === '/answers' && req.method === 'GET') return J(JSON.parse(await env.KV.get('answers') || '{}'));
     if (p === '/answer' && req.method === 'POST') {
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
