@@ -27,7 +27,9 @@ export default {
       const A = JSON.parse(await env.KV.get('answers') || '{}'), D = JSON.parse(await env.KV.get('doubts_idx') || '{"items":[]}');   // ดัชนีเล็ก (ไม่มีรูป) — กัน CPU เกินบนแผนฟรี
       const items = D.items.filter(x => A[x.id] && A[x.id].a === 'ยืนยันว่าผิด – แจ้งหน่วย' && (A[x.id].pub || '').trim())
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
-      return J({ items });
+      const M = JSON.parse(await env.KV.get('marks') || '{}'), marks = {};
+      for (const k in M) marks[k] = { s: M[k].s, at: M[k].at };        // สาธารณะเห็นเฉพาะสถานะ+เวลา (ไม่เห็นชื่อผู้ยืนยัน/หมายเหตุ)
+      return J({ items, marks });
     }
     if (p === '/login' && req.method === 'POST') {
       const ip = req.headers.get('cf-connecting-ip') || 'x';
@@ -52,6 +54,16 @@ export default {
       A[id] = { a: cl(b.a, 60), n: cl(b.n, 2000), pub: cl(b.pub, 1500), due: cl(b.due, 40), st: cl(b.st, 40), by: cl(b.by, 60), at: new Date().toISOString() };
       await env.KV.put('answers', JSON.stringify(A));
       return J({ ok: true, at: A[id].at });
+    }
+    if (p === '/marks' && req.method === 'GET') return J(JSON.parse(await env.KV.get('marks') || '{}'));
+    if (p === '/mark' && req.method === 'POST') {            // เจ้าหน้าที่เขตยืนยันผลตรวจรายช่อง (หน่วย×บัญชี)
+      let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
+      const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
+      const st = String(b.s || ''); if (st && !['ถูกต้องครบถ้วน', 'แก้ไขเรียบร้อยแล้ว'].includes(st)) return J({ error: 'status' }, 400);
+      const M = JSON.parse(await env.KV.get('marks') || '{}'), cl = (v, n) => String(v ?? '').slice(0, n);
+      if (!st) delete M[k]; else M[k] = { s: st, n: cl(b.n, 500), by: cl(b.by, 60), at: new Date().toISOString() };
+      await env.KV.put('marks', JSON.stringify(M));
+      return J({ ok: true, at: M[k] ? M[k].at : null });
     }
     if (p.startsWith('/file/') && req.method === 'GET') {      // เปิดเอกสารที่อัปไว้ (ต้องล็อกอินเท่านั้น)
       const k = p.slice(6); if (!/^[0-9a-f]{16}$/.test(k)) return J({ error: 'bad' }, 400);
