@@ -11,11 +11,13 @@ for r in sh['rows']:
     fol=[n for n in names if n.startswith(k+'_')]
     for a in ACC:
         if a not in (r.get('z') or []): continue
-        if not fol: z[k+'|'+a]=-1;nf+=1;continue
+        if not fol: z[k+'|'+a]=-1;r.setdefault('za',{})[a]=-1;nf+=1;continue
         ad=[n for n in os.listdir(LOC+fol[0]) if n.startswith(a+'_')]
         c=len(os.listdir(LOC+fol[0]+'/'+ad[0])) if ad else 0
-        z[k+'|'+a]=c
+        z[k+'|'+a]=c;r.setdefault('za',{})[a]=c
         if c: n1+=1
         else: n0+=1
+for r in sh['rows']: r.pop('za',None) if not r.get('za') else None
+json.dump(sh,open(os.path.join(ROOT,'sheet.json'),'w',encoding='utf-8'),ensure_ascii=False)
 d['zatt']=z;json.dump(d,open(P,'w',encoding='utf-8'),ensure_ascii=False)
 print('zatt: มีไฟล์',n1,'ไม่มีไฟล์',n0,'ไม่พบโฟลเดอร์หน่วย',nf)
