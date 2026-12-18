@@ -76,4 +76,5 @@ subprocess.run([sys.executable,'tools/learn.py'],check=True)
 subprocess.run([sys.executable,'tools/propose.py'],check=True)
 
 subprocess.run([sys.executable,'tools/subs.py'],check=True)
+subprocess.run([sys.executable,'tools/recon_apply.py'],check=True)
 subprocess.run([sys.executable,'tools/split_kv.py'],check=True)
