@@ -12,3 +12,12 @@ for it in d['items']:
         it['aiNote']='AI ตรวจซ้ำจากไฟล์แนบครบทุกลิงก์: พบทะเบียนคุมแล้ว ('+(r.get('note') or '')[:160]+') — ข้อสงสัยนี้อาจไม่เป็นจริงแล้ว ดูกล่อง "ผลเทียบกับเอกสารแนบ"';n+=1
 json.dump(d,open(P,'w',encoding='utf-8'),ensure_ascii=False)
 import collections;print('recon cells',len(R),dict(collections.Counter(v.get('status') for v in R.values())),'items warned',n)
+
+# คำชี้แจงผลต่างที่หน่วยกรอกใน AFS -> แนบกับข้อสงสัยชนิด 'ยอด'
+import json as _j
+_P='out/doubts.json';_d=_j.load(open(_P,encoding='utf-8'));_n=0
+for _it in _d['items']:
+    _s=_d.get('subs',{}).get(f"{_it['code']}|{_it['acc']}") or {}
+    _x=_s.get('dx') or '; '.join(r[2] for r in _s.get('dxr',[]))
+    if _x and _it['type'] in ('ยอด','ข้อสังเกต'):_it['dxNote']=_x[:600];_n+=1
+_j.dump(_d,open(_P,'w',encoding='utf-8'),ensure_ascii=False);print('dxNote items',_n)
