@@ -17,6 +17,7 @@ async function auth(req, env) {
   if (!/^[a-f0-9]{48}$/.test(t)) return null;
   return await env.KV.get('sess:' + t);
 }
+async function logc(env, e) { try { const L = JSON.parse(await env.KV.get('changelog') || '[]'); L.push({ ...e, t: new Date().toISOString() }); await env.KV.put('changelog', JSON.stringify(L.slice(-1500))); } catch {} }
 async function count(env, key, ttl) { const n = parseInt(await env.KV.get(key) || '0'); return n; }
 async function bump(env, key, ttl) { const n = parseInt(await env.KV.get(key) || '0') + 1; await env.KV.put(key, String(n), { expirationTtl: ttl }); return n; }
 export default {
@@ -52,18 +53,23 @@ export default {
       const id = String(b.id || ''); if (!/^T\d{3}$/.test(id)) return J({ error: 'id' }, 400);
       const A = JSON.parse(await env.KV.get('answers') || '{}');
       const cl = (v, n) => String(v ?? '').slice(0, n);
+      const prev = A[id] || {};
       A[id] = { a: cl(b.a, 60), n: cl(b.n, 2000), pub: cl(b.pub, 1500), due: cl(b.due, 40), st: cl(b.st, 40), by: cl(b.by, 60), at: new Date().toISOString() };
       await env.KV.put('answers', JSON.stringify(A));
+      await logc(env, { y: 'answer', id, from: prev.a || '', to: A[id].a, st: A[id].st, by: A[id].by });
       return J({ ok: true, at: A[id].at });
     }
+    if (p === '/changelog' && req.method === 'GET') return J(JSON.parse(await env.KV.get('changelog') || '[]'));
     if (p === '/marks' && req.method === 'GET') return J(JSON.parse(await env.KV.get('marks') || '{}'));
     if (p === '/mark' && req.method === 'POST') {            // เจ้าหน้าที่เขตยืนยันผลตรวจรายช่อง (หน่วย×บัญชี)
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
       const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
       const st = String(b.s || ''); if (st && !['ถูกต้องครบถ้วน','แนบเอกสารไม่ครบถ้วน','ไม่แนบเอกสาร','เอกสารไม่มีลายเซ็นผู้จัดทำ/ผู้รับรอง','ไม่แนบแบบสรุป (สสจ.)','ไม่แนบแบบสรุปรายละเอียดประกอบรายงานการเงิน','กรอกจำนวนเงินไม่ถูกต้อง','ไม่มีรายการบัญชี','อื่น ๆ','แก้ไขเรียบร้อยแล้ว'].includes(st)) return J({ error: 'status' }, 400);
       const M = JSON.parse(await env.KV.get('marks') || '{}'), cl = (v, n) => String(v ?? '').slice(0, n);
+      const pm = M[k] || {};
       if (!st) delete M[k]; else M[k] = { s: st, n: cl(b.n, 500), by: cl(b.by, 60), at: new Date().toISOString() };
       await env.KV.put('marks', JSON.stringify(M));
+      await logc(env, { y: 'mark', k, from: pm.s || '', to: st, by: cl(b.by, 60) });
       return J({ ok: true, at: M[k] ? M[k].at : null });
     }
     if (p.startsWith('/file/') && req.method === 'GET') {      // เปิดเอกสารที่อัปไว้ (ต้องล็อกอินเท่านั้น)

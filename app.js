@@ -31,9 +31,9 @@ function doubtsFor(r,code){if(!DB)return[];return DB.items.filter(x=>x.code===ke
 function build(){
  const provs=[...new Set(SH.rows.map(r=>r.prov))],types=[...new Set(SH.rows.map(r=>r.type))],chks=[...new Set(SH.rows.map(r=>r.chk))];
  const o=(a,l)=>`<select id="f${l[0]}"><option value="">${l[1]}</option>${a.map(v=>`<option>${esc(v)}</option>`).join('')}</select>`;
- $('#bar').innerHTML=`<input id="fq" placeholder="ค้นหาชื่อหน่วย/รหัส" style="flex:1;min-width:160px">${o(provs,['p','ทุกจังหวัด'])}${o(types,['t','ทุกประเภท'])}${o(chks,['c','ทุกผู้ตรวจ'])}<select id="fs"><option value="">ทุกสถานะ</option><option value="done">ผ่านแล้ว (มี ถูกต้อง)</option><option value="fix">มีข้อแก้ไข</option>${ADMIN?'<option value="dbt">มีข้อสงสัย</option><option value="dbtopen">ข้อสงสัยที่ยังไม่ตอบ</option>':'<option value="pub">มีรายการแจ้งแก้ไข</option>'}</select><button class="btn" id="fall">แสดงทุกบัญชี (21)</button>${ADMIN?'<button class="btn" id="fprog">📊 ความคืบหน้าการตรวจ</button>':''}`;
+ $('#bar').innerHTML=`<input id="fq" placeholder="ค้นหาชื่อหน่วย/รหัส" style="flex:1;min-width:160px">${o(provs,['p','ทุกจังหวัด'])}${o(types,['t','ทุกประเภท'])}${o(chks,['c','ทุกผู้ตรวจ'])}<select id="fs"><option value="">ทุกสถานะ</option><option value="done">ผ่านแล้ว (มี ถูกต้อง)</option><option value="fix">มีข้อแก้ไข</option>${ADMIN?'<option value="dbt">มีข้อสงสัย</option><option value="dbtopen">ข้อสงสัยที่ยังไม่ตอบ</option>':'<option value="pub">มีรายการแจ้งแก้ไข</option>'}</select><button class="btn" id="fall">แสดงทุกบัญชี (21)</button>${ADMIN?'<button class="btn" id="flog">🕘 ประวัติการเปลี่ยนแปลง</button><button class="btn" id="fprog">📊 ความคืบหน้าการตรวจ</button>':''}`;
  ['fq','fp','ft','fc','fs'].forEach(i=>$('#'+i).oninput=render);$('#fall').onclick=()=>{showAll=!showAll;$('#fall').classList.toggle('on',showAll);$('#fall').textContent=showAll?'แสดงเฉพาะ 6 บัญชีหลัก':'แสดงทุกบัญชี (21)';render()};
- if(ADMIN){$('#fprog').onclick=()=>{const p=$('#prog');p.style.display=p.style.display==='none'?'':'none';if(p.style.display==='')progress()}}
+ if(ADMIN){$('#flog').onclick=showLog;$('#fprog').onclick=()=>{const p=$('#prog');p.style.display=p.style.display==='none'?'':'none';if(p.style.display==='')progress()}}
  render();
 }
 function pubFor(r,code){return PUB.filter(x=>x.code===key(r)&&x.acc===code)}
@@ -174,4 +174,21 @@ function progress(){
  const sq=(DB.signq||[]).map(k=>{const [c,ac]=k.split('|');const r=SH.rows.find(x=>key(x)===c);return (r?r.name:c)+' '+ac.slice(-4)});
  const sqh=sq.length?`<div class="dq" style="border-left:4px solid #d35400;background:#fff8f0"><div class="row"><b>ข้อสงสัยกลาง 1 ข้อ — รอเจ้าหน้าที่เขตสอบถามกองคลัง</b><span class="tag">กระทบ ${sq.length} ช่อง</span></div><p><b>คำถาม:</b> ในแบบรายงานลูกหนี้/กระทบยอด ช่องลายเซ็นที่สองต้องมีคำกำกับว่า "ผู้รับรอง" — หน่วยหลายแห่งเซ็นโดยผู้มีอำนาจ (ผอ./หัวหน้าส่วนราชการ/นพ.สสจ.) แต่คำกำกับเป็น "หัวหน้าส่วนราชการ/หัวหน้าหน่วยงาน/ผู้อนุมัติ" หรือไม่มีคำกำกับ จะนับเป็นผู้รับรองได้หรือไม่?</p><p><b>เหตุผลที่ AI ไม่ตัดสินเอง:</b> กติกาผู้จัดทำ (ต้องมีชื่อ+ลายเซ็น) ชัดเจนแล้ว แต่ผู้รับรองต้องเป็นใครตามระเบียบกองคลัง ยังไม่มีข้อกำหนดที่ยืนยันได้ จึงตั้งสถานะ "ยังไม่ผ่าน มีข้อสงสัย" ไม่ใช่ "ผิด" และไม่แจ้งหน่วยจนกว่ากองคลังตอบ · ถ้าตอบว่าได้ → เปลี่ยนเป็นผ่าน · ถ้าไม่ได้ → แจ้งหน่วยแก้</p><details><summary>ช่องที่เข้าข่าย (${sq.length})</summary><div class="mut">${sq.map(esc).join(' · ')}</div></details></div>`:'';
  $('#prog').innerHTML=sqh+`<div class="big">ความคืบหน้าการตรวจ 6 หมวดบัญชี (ข้อมูล ณ ไฟล์ที่ดึง 16–17 ธ.ค. 69)</div><div class="mut">✓ = AI ตรวจแล้วไม่พบประเด็นที่ต้องถาม · ✱ = มีข้อสงสัยรอเจ้าหน้าที่เขตตอบ · ตอบ = เจ้าหน้าที่ตอบแล้ว · — = ยังไม่ได้ตรวจ หรือไม่มีเอกสาร/ไม่มียอด · ช่องในตารางคือจำนวนหน่วย</div><div class="wrap" style="max-height:none;margin:8px 0"><table><thead><tr><th>จังหวัด</th><th>หน่วย</th>${accs.map(a=>`<th>${a.code}<br><span class="mut">${esc(a.name)}</span></th>`).join('')}</tr></thead><tbody>${rowsH}${tot}</tbody></table></div><div><b>ยังไม่ได้ตรวจเลย ${unrev.length} หน่วย:</b> ${Object.entries(g).map(([k,v])=>esc(k)+' '+v).join(' · ')||'—'}</div>`;
+}
+
+async function showLog(){
+ let L=[];try{L=await api('/changelog')}catch(e){}
+ const nm=k=>{const[c,ac]=String(k).split('|');const r=SH.rows.find(x=>key(x)===k.split('|')[0]||x.cc===c||x.disb===c);return (r?r.name:c)+(ac?' · '+ac:'')};
+ const th=d=>new Date(d).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});
+ const ev=[];
+ L.forEach(e=>{if(e.y==='mark')ev.push({t:e.t,w:'ยืนยันผลช่อง',what:nm(e.k),c:(e.from?e.from+' → ':'')+(e.to||'(ยกเลิกการยืนยัน)'),by:e.by});else if(e.y==='answer'){const it=(DB.items||[]).find(x=>x.id===e.id);ev.push({t:e.t,w:'ตอบข้อสงสัย '+e.id,what:it?nm(it.code+'|'+it.acc):e.id,c:(e.from?e.from+' → ':'')+e.to+(e.st?' · สถานะ: '+e.st:''),by:e.by})}});
+ const seen=new Set(L.map(e=>e.t.slice(0,16)+(e.k||e.id)));
+ // ข้อมูลก่อนเริ่มเก็บ log: ดึงจากสถานะปัจจุบัน
+ Object.entries(MK).forEach(([k,m])=>{if(m.at&&!L.some(e=>e.k===k))ev.push({t:m.at,w:'ยืนยันผลช่อง (ก่อนเริ่มเก็บประวัติ)',what:nm(k),c:m.s,by:m.by})});
+ Object.entries(ANS).forEach(([id,m])=>{if(m.at&&!L.some(e=>e.id===id)){const it=(DB.items||[]).find(x=>x.id===id);ev.push({t:m.at,w:'ตอบข้อสงสัย '+id+' (ก่อนเริ่มเก็บประวัติ)',what:it?nm(it.code+'|'+it.acc):id,c:m.a+(m.st?' · สถานะ: '+m.st:''),by:m.by})}});
+ ev.sort((a,b)=>b.t.localeCompare(a.t));
+ const rows=ev.slice(0,400).map(e=>`<tr><td style="white-space:nowrap">${th(e.t)}</td><td>${esc(e.w)}</td><td>${esc(e.what)}</td><td>${esc(e.c)}</td><td>${esc(e.by||'-')}</td></tr>`).join('');
+ const ds=(DB.linkDelta&&Object.keys(DB.linkDelta).length)?`<p>🔗 ช่องที่ลิงก์/ยอดเปลี่ยนจากรอบดึงก่อน: <b>${Object.keys(DB.linkDelta).length}</b> ช่อง (ป้าย New!!)</p>`:'';
+ $('#modal').innerHTML=`<div class="box"><h3 style="margin:0 0 6px">🕘 ประวัติการเปลี่ยนแปลง (หลังบ้าน)</h3><div class="mut" style="margin-bottom:8px">รายการล่าสุดอยู่บนสุด · เก็บอัตโนมัติตั้งแต่ ${th(new Date())} เป็นต้นไป (ก่อนหน้านั้นแสดงเท่าที่มีเวลาบันทึกในสถานะปัจจุบัน) · เห็นเฉพาะเจ้าหน้าที่</div>${ds}<div style="overflow-x:auto"><table class="sbt" style="border-collapse:collapse;font-size:13.5px;width:100%"><tr style="background:#eef3f8"><th>เวลา</th><th>การกระทำ</th><th>หน่วย · บัญชี</th><th>รายละเอียด</th><th>โดย</th></tr>${rows||'<tr><td colspan=5>ยังไม่มีรายการ</td></tr>'}</table></div><div class="row"><button class="btn pri" id="mc">ปิด</button></div></div>`;
+ $('#modal').style.display='block';$('#mc').onclick=()=>{$('#modal').style.display='none'};
 }
