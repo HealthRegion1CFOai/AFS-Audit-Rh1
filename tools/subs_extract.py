@@ -18,6 +18,10 @@ for f in glob.glob(os.path.join(src,'*.json')):
         rs=[[r['accountCode'],' '.join(r['accountName'].split()),r['depth'],round(r['amount'] or 0,2)] for r in grp if r['accountCode'] in keep]
         out[f'{code}|{a}']={'top':round((top or {}).get('amount') or 0,2),'ngf':round((top or {}).get('gfmisAmount') or 0,2),'n0':len([r for r in grp if r['accountCode']!=a and r['depth']==1]),'rows':sorted(rs,key=lambda x:x[0])}
         tot+=len(rs)
+        dx=' '.join(((top or {}).get('differenceExplanation') or '').split())
+        dxr=[[r['accountCode'],' '.join(r['accountName'].split()),' '.join(r['differenceExplanation'].split())] for r in grp if r['accountCode']!=a and r.get('differenceExplanation')]
+        if dx:out[f'{code}|{a}']['dx']=dx
+        if dxr:out[f'{code}|{a}']['dxr']=dxr
         # ลิงก์เอกสารแนบทุกแถวของบัญชีนี้ (ไม่ซ้ำตาม id)
         seen={};
         for r in grp:
