@@ -1,5 +1,5 @@
 import json,glob
-S='C:/Users/LENOVO/AppData/Local/Temp/claude/s/529106065144/scratchpad/recon_age/'
+S='C:/Users/LENOVO/AppData/Local/Temp/claude/s/529106065144/scratchpad/recon_age2/'
 P='out/doubts.json';d=json.load(open(P,encoding='utf-8'));R={}
 for f in glob.glob(S+'g*.json'):
     try:R.update(json.load(open(f,encoding='utf-8')))

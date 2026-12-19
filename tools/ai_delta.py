@@ -6,7 +6,7 @@ P='out/doubts.json';d=json.load(open(P,encoding='utf-8'))
 def sig(k):
     parts={'recon':d.get('recon',{}).get(k),'age':d.get('age',{}).get(k),'v':d.get('verdicts',{}).get(k)}
     for n in ('recon','age'):
-        if isinstance(parts[n],dict):parts[n]={a:b for a,b in parts[n].items() if a!='files_used'}
+        if isinstance(parts[n],dict):parts[n]={a:b for a,b in parts[n].items() if a not in ('files_used','on_30sep')}
     return hashlib.md5(json.dumps(parts,ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12]
 keys=set(d.get('recon',{}))|set(d.get('age',{}))|set(d.get('verdicts',{}))
 cur={k:sig(k) for k in keys}
