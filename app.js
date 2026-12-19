@@ -169,7 +169,7 @@ function progress(){
  const accs=PRI.map(c=>SH.cols.find(x=>x.code===c));
  const OKS=['ถูกต้องครบถ้วน','แก้ไขเรียบร้อยแล้ว'];
  // สถานะต่อช่อง: mk=เขตยืนยันถูกต้อง, mf=เขตยืนยันมีประเด็น, no=ไม่มีรายการบัญชี, ans=ตอบข้อสงสัยแล้ว, dbt=ยังมีข้อสงสัย, ok=AI ตรวจไม่พบประเด็น
- const st=(r,c)=>{const m=(MK[key(r)+'|'+c]||{}).s;if(m)return m==='ไม่มีรายการบัญชี'?'no':OKS.includes(m)?'mk':'mf';
+ const st=(r,c)=>{const m=(MK[key(r)+'|'+c]||{}).s||(OKS.includes(r.v[c])?r.v[c]:'');if(m)return m==='ไม่มีรายการบัญชี'?'no':OKS.includes(m)?'mk':'mf';
   if((r.z||[]).includes(c)&&zn(r,c)===0)return 'no';if(r.v[c]==='ไม่มีรายการบัญชี')return 'no';
   const d=doubtsFor(r,c);if(d.length)return d.every(x=>(ANS[x.id]||{}).a)?'ans':'dbt';const k=chkFor(r,c);return k?(k.r==='ผ่าน'||k.r==='ผ่านมีข้อสังเกต'?'ok':(k.r==='พบข้อบกพร่อง'||k.r==='รอสอบถามกองคลัง')?'dbt':''):''};
  const provs=[...new Set(SH.rows.map(r=>r.prov))];const T={};accs.forEach(a=>T[a.code]={mk:0,mf:0,no:0,ok:0,dbt:0,ans:0});
