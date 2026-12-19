@@ -47,3 +47,11 @@ td.zok .zzl{color:#145a32}
 .newtag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#d32f2f;color:#fff;font-size:12px;font-weight:700;letter-spacing:.3px;vertical-align:middle;animation:newp 1.6s ease-in-out infinite}
 @keyframes newp{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.newtag{animation:none}}
+
+/* จัดสเกลกล่องในหน้าต่างรายละเอียดช่อง: ตัดบรรทัดข้อความยาว ตารางไม่ล้นกรอบ */
+#modal .box,.dq{overflow-wrap:anywhere;word-break:normal}
+#modal table.sbt{display:block;max-width:100%;overflow-x:auto}
+#modal table.sbt th,#modal table.sbt td{white-space:normal}
+#modal ol li{overflow-wrap:anywhere}
+#modal a{overflow-wrap:anywhere}
+@media (max-width:640px){#modal table.sbt{font-size:12.5px}#modal .dq table td{padding:3px 5px!important}}
