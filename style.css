@@ -55,3 +55,7 @@ td.zok .zzl{color:#145a32}
 #modal ol li{overflow-wrap:anywhere}
 #modal a{overflow-wrap:anywhere}
 @media (max-width:640px){#modal table.sbt{font-size:12.5px}#modal .dq table td{padding:3px 5px!important}}
+@media (max-width:640px){
+ #modal .dq>table,#modal .dq>table tbody,#modal .dq>table tr,#modal .dq>table td{display:block;width:auto!important;max-width:100%;min-width:0!important;white-space:normal!important}
+ #modal .dq>table tr{border-bottom:1px solid #d6e0ea;padding:4px 0}
+}
