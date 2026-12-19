@@ -43,3 +43,7 @@ td.zok{background:#d3f3de!important}
 td.zok .zzl{color:#145a32}
 
 .sbt{border-collapse:collapse;background:#fff}.sbt th,.sbt td{border:1px solid #e3d9bd;padding:3px 8px;font-size:13px}.sbt th{background:#faf3dc}.sbt td.r{text-align:right;color:#222;white-space:nowrap}
+
+.newtag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#d32f2f;color:#fff;font-size:12px;font-weight:700;letter-spacing:.3px;vertical-align:middle;animation:newp 1.6s ease-in-out infinite}
+@keyframes newp{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.newtag{animation:none}}
