@@ -27,6 +27,21 @@ for i in d['items']:
         i['aiSug']={'a':CF,'why':'ตามกติกา R1 (เขตยืนยันผิดแล้วที่ T001/T184): หัวรายงานพิมพ์ "ในงบประมาณ" แต่เป็นบัญชีนอกงบ','from':['T001','T184']}
     elif i['type']=='รูปแบบ' and i['acc'] in('1102010101','1102010102','1102010108') and re.search(r'ตั้งเอง|[789] คอลัมน์|ไม่ใช่ (?:แบบ )?14',txt):
         i['aiSug']={'a':NO,'why':'ตามกติกา R3 (เขตตอบ T191): รายงานตั้งเองที่ไม่มีฝั่ง (2)/ผลต่าง ไม่ถือเป็นข้อผิดปีนี้ (ปี 2570 ให้ใช้แบบกลาง) — เฉพาะประเด็นแบบฟอร์ม ประเด็นอื่นในข้อนี้ (หัวรายงาน/วันที่/ยอดครบกำหนด) เจ้าหน้าที่ต้องตัดสินเอง','from':['T191']}
+
+# กติกาจากตัวกรอง (tools/auto_rules.py) ทดสอบย้อนหลังกับคำตอบเขต: F1 94% F2 100% F3 100% F4 100% — ติดป้ายข้อเสนอเท่านั้น
+sys.path.insert(0,os.path.join(ROOT,'tools'))
+from auto_rules import rules
+ex={}
+for i in d['items']:
+    for rid,_ in rules(i):
+        if A.get(i['id'],{}).get('a') in (NO,'เป็นกติกาทั่วไป'): ex.setdefault(rid,[]).append(i['id'])
+for i in d['items']:
+    if i['id'] in A and A[i['id']].get('a'): continue
+    for rid,why in rules(i):
+        if rid=='F5':
+            i.setdefault('aiNote','AI สังเกต: '+why); continue
+        if not i.get('aiSug') and ex.get(rid):
+            i['aiSug']={'a':NO,'why':'ตามกติกา %s: %s'%(rid,why),'from':ex[rid][:5]}
 # ข้อที่คำตอบกับกติกาล่าสุดขัดกัน
 t=next((i for i in d['items'] if i['id']=='T207'),None)
 if t and A.get('T207',{}).get('a')==NO: t['aiNote']='AI สังเกต: ตอบ "ไม่ใช่ข้อผิด" แต่คำอธิบายระบุว่าต้องมีผู้รับรอง และข้อนี้ลงนามเพียง 1 คน ซึ่งตามกติกาล่าสุด "ผู้ลงนามเพียงลายเซ็นเดียวต้องแจ้งแก้ไข" — โปรดยืนยันว่าตั้งใจให้เป็นข้อผิดหรือไม่'
