@@ -3,6 +3,7 @@
 const ORIGIN = 'https://healthregion1cfoai.github.io';
 const ITER = 100000;               // เพดานของ Workers WebCrypto
 const MAX_FAIL = 5, WINDOW = 900;  // ผิดเกิน 5 ครั้ง/15 นาที/IP → ล็อก
+const CM_GLOBAL_DAY = 100, CM_IP_DAY = 6, CM_CELL_DAY = 8;   // โควตาความคิดเห็น/วัน (กันสแปม + กันโควตาเขียน KV ฟรี 1,000/วัน)
 const GLOBAL_FAIL = 30;            // ผิดรวมทุก IP เกิน 30 ครั้ง/ชม. → ล็อกทั้งระบบชั่วคราว
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const unhex = s => Uint8Array.from(s.match(/../g).map(h => parseInt(h, 16)));
@@ -30,7 +31,8 @@ export default {
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, ans: A[x.id].a, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       const M = JSON.parse(await env.KV.get('marks') || '{}'), marks = {};
       for (const k in M) marks[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' };        // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน) — เจ้าของงานสั่งเปิดหมายเหตุ 20 ธ.ค.
-      return J({ items, marks, pubsel: (await effSel(env)).eff });
+      const cm = JSON.parse(await env.KV.get('cmidx') || '{}');      // ดัชนีไอคอนความคิดเห็น: {k: เวลาล่าสุด} (ไม่มีเนื้อหา/ชื่อ/เบอร์)
+      return J({ items, marks, pubsel: (await effSel(env)).eff, cm });
     }
     if (p === '/pubcell' && req.method === 'GET') {            // กล่องที่เจ้าหน้าที่เขตเลือกให้หน่วยดูอย่างเดียว (สำเนาตัดลิงก์/พาธแล้ว) — ส่งเฉพาะกล่องที่ได้รับเลือก
       const k = u.searchParams.get('k') || ''; if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
@@ -39,6 +41,41 @@ export default {
       const S = JSON.parse(await env.KV.get('pub:' + k.slice(0, 10)) || '{}'), c = S[k] || {}, boxes = {};
       for (const t of want) if (c[t]) boxes[t] = c[t];
       return J({ boxes });
+    }
+    // ===== ความคิดเห็นจากหน่วยบริการ (ส่งต่อท้ายได้หลายครั้ง · เห็นเนื้อหา/ชื่อ/เบอร์เฉพาะเจ้าหน้าที่ที่ใส่รหัสหลังบ้าน) =====
+    if (p === '/cmt' && req.method === 'POST') {
+      let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
+      const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
+      if (b.hp) return J({ ok: true });                                   // honeypot (บอท)
+      const t = String(b.t || '').trim().slice(0, 1500), name = String(b.name || '').trim().slice(0, 80), phone = String(b.phone || '').trim().slice(0, 20);
+      if (t.length < 3) return J({ error: 'กรุณาพิมพ์ความคิดเห็น' }, 400);
+      if (name.length < 2) return J({ error: 'กรุณาใส่ชื่อผู้ติดต่อ' }, 400);
+      if (!/^[0-9+\-\s]{8,20}$/.test(phone)) return J({ error: 'กรุณาใส่เบอร์โทรเป็นตัวเลข (เช่น 081-234-5678)' }, 400);
+      const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), ip = req.headers.get('cf-connecting-ip') || 'x';
+      if (await count(env, 'cm:g:' + day) >= CM_GLOBAL_DAY) return J({ error: 'วันนี้มีผู้ส่งความคิดเห็นเต็มโควตาของระบบแล้ว กรุณาส่งใหม่พรุ่งนี้ หรือติดต่อเจ้าหน้าที่เขตโดยตรง' }, 429);
+      if (await count(env, 'cm:i:' + ip + ':' + day) >= CM_IP_DAY) return J({ error: 'ส่งความคิดเห็นจากเครื่องนี้ครบจำนวนต่อวันแล้ว' }, 429);
+      const C = JSON.parse(await env.KV.get('cm:' + k) || '{"m":[]}'), dd = C.d && C.d.day === day ? C.d : { day, n: 0 };
+      if (dd.n >= CM_CELL_DAY) return J({ error: 'ช่องนี้ได้รับความคิดเห็นครบจำนวนต่อวันแล้ว' }, 429);
+      if (C.m.length >= 60) return J({ error: 'ช่องนี้มีความคิดเห็นครบจำนวนสูงสุดแล้ว กรุณาติดต่อเจ้าหน้าที่เขต' }, 429);
+      const at = new Date().toISOString();
+      C.m.push({ id: hex(crypto.getRandomValues(new Uint8Array(4))), t, name, phone, at }); dd.n++; C.d = dd;
+      await env.KV.put('cm:' + k, JSON.stringify(C));
+      const I = JSON.parse(await env.KV.get('cmidx') || '{}'); I[k] = at; await env.KV.put('cmidx', JSON.stringify(I));
+      await bump(env, 'cm:g:' + day, 172800); await bump(env, 'cm:i:' + ip + ':' + day, 172800);
+      return J({ ok: true, at });
+    }
+    if ((p === '/cmview' || p === '/cmdel') && req.method === 'POST') {     // ต้องใส่รหัสหลังบ้านทุกครั้ง (ตรวจแบบเดียวกับ /login + ล็อกร่วม)
+      let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
+      const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
+      const bad = await checkPw(req, env, b.pw); if (bad) return bad;
+      const C = JSON.parse(await env.KV.get('cm:' + k) || '{"m":[]}');
+      if (p === '/cmview') return J({ msgs: C.m.map(m => ({ id: m.id, t: m.t, name: m.name, phone: m.phone, at: m.at, del: !!m.del, delAt: m.delAt || '' })).reverse() });
+      const m = C.m.find(x => x.id === String(b.id || '')); if (!m) return J({ error: 'ไม่พบข้อความ' }, 404);
+      if (!m.del) { m.del = true; m.delAt = new Date().toISOString(); await env.KV.put('cm:' + k, JSON.stringify(C));    // soft delete: เก็บเนื้อหาไว้ในประวัติ
+        const live = C.m.filter(x => !x.del), I = JSON.parse(await env.KV.get('cmidx') || '{}');
+        if (live.length) I[k] = live[live.length - 1].at; else delete I[k]; await env.KV.put('cmidx', JSON.stringify(I));
+        await logc(env, { y: 'cmdel', k, id: m.id }); }
+      return J({ ok: true });
     }
     if (p === '/login' && req.method === 'POST') {
       const ip = req.headers.get('cf-connecting-ip') || 'x';
@@ -110,4 +147,13 @@ async function effSel(env) {
   for (const k in idx) { const v = k in PS ? PS[k] : idx[k]; if (v && v.length) eff[k] = v; }
   for (const k in PS) if (!(k in idx) && PS[k].length) eff[k] = PS[k];
   return { PS, idx, eff };
+}
+
+// ตรวจรหัสหลังบ้านสำหรับ endpoint ที่อยู่ก่อนด่านล็อกอิน — ใช้ตัวนับ/ล็อกเดียวกับ /login (ห้ามเป็นช่องทางเดารหัสเลี่ยงการล็อก)
+async function checkPw(req, env, pwRaw) {
+  const ip = req.headers.get('cf-connecting-ip') || 'x';
+  if (await count(env, 'rl:' + ip) >= MAX_FAIL || await count(env, 'rl:all') >= GLOBAL_FAIL) return J({ error: 'พยายามผิดหลายครั้ง กรุณารอ 15 นาที' }, 429);
+  const pw = String(pwRaw || '').replace(/[\s-]/g, '').slice(0, 64);
+  if (!pw || !eq(await pbkdf2(pw, unhex(env.SALT)), env.HASH)) { await bump(env, 'rl:' + ip, WINDOW); await bump(env, 'rl:all', 3600); await new Promise(r => setTimeout(r, 800)); return J({ error: 'รหัสผ่านไม่ถูกต้อง' }, 401); }
+  return null;
 }
