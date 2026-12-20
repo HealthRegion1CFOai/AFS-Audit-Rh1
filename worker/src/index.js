@@ -30,7 +30,16 @@ export default {
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, ans: A[x.id].a, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       const M = JSON.parse(await env.KV.get('marks') || '{}'), marks = {};
       for (const k in M) marks[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' };        // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน) — เจ้าของงานสั่งเปิดหมายเหตุ 20 ธ.ค.
-      return J({ items, marks });
+      const PS = JSON.parse(await env.KV.get('pubsel') || '{}');
+      return J({ items, marks, pubsel: PS });
+    }
+    if (p === '/pubcell' && req.method === 'GET') {            // กล่องที่เจ้าหน้าที่เขตเลือกให้หน่วยดูอย่างเดียว (สำเนาตัดลิงก์/พาธแล้ว) — ส่งเฉพาะกล่องที่ได้รับเลือก
+      const k = u.searchParams.get('k') || ''; if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
+      const PS = JSON.parse(await env.KV.get('pubsel') || '{}'), want = PS[k] || [];
+      if (!want.length) return J({ boxes: {} });
+      const S = JSON.parse(await env.KV.get('pub:' + k.slice(0, 10)) || '{}'), c = S[k] || {}, boxes = {};
+      for (const t of want) if (c[t]) boxes[t] = c[t];
+      return J({ boxes });
     }
     if (p === '/login' && req.method === 'POST') {
       const ip = req.headers.get('cf-connecting-ip') || 'x';
@@ -61,6 +70,20 @@ export default {
     }
     if (p === '/changelog' && req.method === 'GET') return J(JSON.parse(await env.KV.get('changelog') || '[]'));
     if (p === '/marks' && req.method === 'GET') return J(JSON.parse(await env.KV.get('marks') || '{}'));
+    if (p === '/pubsel' && req.method === 'GET') return J(JSON.parse(await env.KV.get('pubsel') || '{}'));
+    if (p === '/pubsel' && req.method === 'POST') {            // เจ้าหน้าที่เขตเลือกกล่องที่แสดงในหน้าสาธารณะ: {set:{ "code|acc": ["subs","recon","age"] }} ([] = ปิด)
+      let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
+      const ok = new Set(['subs', 'recon', 'age']), PS = JSON.parse(await env.KV.get('pubsel') || '{}'), set = b.set || {}; let n = 0;
+      for (const k of Object.keys(set).slice(0, 600)) {
+        if (!/^\d{10}\|\d{10}$/.test(k)) continue;
+        const v = [...new Set((Array.isArray(set[k]) ? set[k] : []).filter(x => ok.has(x)))], pv = (PS[k] || []).join(',');
+        if (v.join(',') === pv) continue;
+        if (v.length) PS[k] = v; else delete PS[k]; n++;
+        await logc(env, { y: 'pub', k, from: pv, to: v.join(','), by: String(b.by || '').slice(0, 60) });
+      }
+      await env.KV.put('pubsel', JSON.stringify(PS));
+      return J({ ok: true, changed: n });
+    }
     if (p === '/mark' && req.method === 'POST') {            // เจ้าหน้าที่เขตยืนยันผลตรวจรายช่อง (หน่วย×บัญชี)
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
       const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
