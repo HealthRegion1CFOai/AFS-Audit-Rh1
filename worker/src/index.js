@@ -26,8 +26,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' } });
     if (p === '/public' && req.method === 'GET') {            // ผลแจ้งหน่วย (ทุกหน่วยเห็น) — เฉพาะที่เจ้าหน้าที่ยืนยัน+เขียนข้อความแจ้งแล้ว
       const A = JSON.parse(await env.KV.get('answers') || '{}'), D = JSON.parse(await env.KV.get('doubts_idx') || '{"items":[]}');   // ดัชนีเล็ก (ไม่มีรูป) — กัน CPU เกินบนแผนฟรี
-      const items = D.items.filter(x => A[x.id] && A[x.id].a === 'ยืนยันว่าผิด – แจ้งหน่วย' && (A[x.id].pub || '').trim())
-        .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
+      const items = D.items.filter(x => A[x.id] && A[x.id].a && !['', '-', '–'].includes((A[x.id].pub || '').trim()))     // ทุกคำตอบที่เลือก ถ้ามีข้อความแจ้งหน่วย (ผู้ใช้สั่ง 20 ธ.ค.)
+        .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, ans: A[x.id].a, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       const M = JSON.parse(await env.KV.get('marks') || '{}'), marks = {};
       for (const k in M) marks[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' };        // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน) — เจ้าของงานสั่งเปิดหมายเหตุ 20 ธ.ค.
       return J({ items, marks });
