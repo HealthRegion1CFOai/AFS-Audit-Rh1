@@ -39,7 +39,7 @@ function build(){
  render();
 }
 function pubFor(r,code){return PUB.filter(x=>x.code===key(r)&&x.acc===code)}
-function render(){
+function render(){ganttSoon();
  const q=$('#fq').value.trim(),p=$('#fp').value,t=$('#ft').value,c=$('#fc').value,s=$('#fs').value;
  const cols=SH.cols.filter(a=>showAll||PRI.includes(a.code));
  SH.rows.forEach(r=>{let ok=0,fx=0,no=0;PRI.forEach(c=>{const v=(MK[key(r)+'|'+c]||{}).s||r.v[c]||'';if(v==='ถูกต้องครบถ้วน'||v==='แก้ไขเรียบร้อยแล้ว')ok++;else if(v==='ไม่มีรายการบัญชี'||(!v&&(r.z||[]).includes(c)&&zn(r,c)===0))no++;else if(v)fx++});r.ok=ok;r.fx=fx;r.no=no;r.todo=PRI.length-ok-fx-no});
@@ -187,6 +187,11 @@ setInterval(()=>{if(!document.hidden&&!(document.getElementById('modal')||{style
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLive()});
 document.addEventListener('DOMContentLoaded',init);
 
+function ganttUpd(){const g=window.GP,e=$('#gp6');if(!g||!e)return;const p1=g.done/g.all*100,p2=(g.done+g.ai)/g.all*100;
+ e.innerHTML=`ตรวจแล้ว <b>${g.done+g.ai}</b>/${g.all} ช่อง (${p2.toFixed(0)}%) · เขตยืนยัน ${g.mk+g.mf} · ไม่มียอด ${g.no} · AI ตรวจแล้ว ${g.ai} · ยังไม่ได้ตรวจ <b>${g.all-g.done-g.ai}</b>`;
+ const f=$('#gpf');if(f)f.style.width=Math.min(100,p2).toFixed(1)+'%';const f2=$('#gpf2');if(f2)f2.style.width=Math.min(100,p1).toFixed(1)+'%';
+ const t=$('#gpt');if(t)t.textContent=' · ตรวจแล้ว '+p2.toFixed(0)+'% (ยืนยันโดยเขต '+p1.toFixed(0)+'%)'}
+let GPT=0;function ganttSoon(){if(!ADMIN||!SH)return;clearTimeout(GPT);GPT=setTimeout(()=>{try{progress()}catch(e){}},600)}
 function progress(){
  const accs=PRI.map(c=>SH.cols.find(x=>x.code===c));
  const OKS=['ถูกต้องครบถ้วน','แก้ไขเรียบร้อยแล้ว'];
@@ -201,6 +206,7 @@ function progress(){
  const all=SH.rows.length*accs.length,sum=k=>accs.reduce((s,a)=>s+T[a.code][k],0),done=sum('mk')+sum('mf')+sum('no'),ai=sum('ok')+sum('dbt')+sum('ans');
  const bar=(n,c)=>`<div style="flex:${n};background:${c};min-width:${n?2:0}px"></div>`;
  const sumH=`<div style="margin:8px 0"><div style="display:flex;height:16px;border-radius:8px;overflow:hidden;background:#e5e9ee">${bar(sum('mk'),'#1E8449')}${bar(sum('mf'),'#c0392b')}${bar(sum('no'),'#9aa5b1')}${bar(sum('ok')+sum('ans'),'#7bc89b')}${bar(sum('dbt'),'#e0a000')}</div><div style="margin-top:4px;font-size:14px">ทั้งหมด <b>${all}</b> ช่อง (115 หน่วย × 6 หมวด) · เขตยืนยันแล้ว <b>${sum('mk')+sum('mf')}</b> (ถูกต้อง ${sum('mk')} / มีประเด็น ${sum('mf')}) · ไม่มีรายการบัญชี <b>${sum('no')}</b> · AI ตรวจแล้ว (ยังไม่ยืนยัน) <b>${sum('ok')+sum('dbt')+sum('ans')}</b> · <b>ยังไม่ได้ตรวจ ${all-done-ai}</b> ช่อง · ความคืบหน้า (เขตยืนยัน+ไม่มียอด) <b>${(done/all*100).toFixed(1)}%</b> · รวมที่ AI ตรวจแล้ว <b>${((done+ai)/all*100).toFixed(1)}%</b></div></div>`;
+ window.GP={all,done,ai,mk:sum('mk'),mf:sum('mf'),no:sum('no'),n:SH.rows.length,asof:DB.subsAsof||''};ganttUpd();
  const unrev=SH.rows.filter(r=>!accs.some(a=>st(r,a.code)));const g={};unrev.forEach(r=>{const k=(r.cc?'รพช.':r.type)+' '+r.prov;g[k]=(g[k]||0)+1});
 const sq=(DB.signq||[]).map(k=>{const [c,ac]=k.split('|');const r=SH.rows.find(x=>key(x)===c);return (r?r.name:c)+' '+ac.slice(-4)});
  const sqh=sq.length?`<div class="dq" style="border-left:4px solid #d35400;background:#fff8f0"><div class="row"><b>ข้อสงสัยกลาง 1 ข้อ — รอเจ้าหน้าที่เขตสอบถามกองคลัง</b><span class="tag">กระทบ ${sq.length} ช่อง</span></div><p><b>คำถาม:</b> ในแบบรายงานลูกหนี้/กระทบยอด ช่องลายเซ็นที่สองต้องมีคำกำกับว่า "ผู้รับรอง" — หน่วยหลายแห่งเซ็นโดยผู้มีอำนาจ (ผอ./หัวหน้าส่วนราชการ/นพ.สสจ.) แต่คำกำกับเป็น "หัวหน้าส่วนราชการ/หัวหน้าหน่วยงาน/ผู้อนุมัติ" หรือไม่มีคำกำกับ จะนับเป็นผู้รับรองได้หรือไม่?</p><p><b>เหตุผลที่ AI ไม่ตัดสินเอง:</b> กติกาผู้จัดทำ (ต้องมีชื่อ+ลายเซ็น) ชัดเจนแล้ว แต่ผู้รับรองต้องเป็นใครตามระเบียบกองคลัง ยังไม่มีข้อกำหนดที่ยืนยันได้ จึงตั้งสถานะ "ยังไม่ผ่าน มีข้อสงสัย" ไม่ใช่ "ผิด" และไม่แจ้งหน่วยจนกว่ากองคลังตอบ · ถ้าตอบว่าได้ → เปลี่ยนเป็นผ่าน · ถ้าไม่ได้ → แจ้งหน่วยแก้</p><details><summary>ช่องที่เข้าข่าย (${sq.length})</summary><div class="mut">${sq.map(esc).join(' · ')}</div></details></div>`:'';
