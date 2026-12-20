@@ -30,12 +30,11 @@ export default {
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, ans: A[x.id].a, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       const M = JSON.parse(await env.KV.get('marks') || '{}'), marks = {};
       for (const k in M) marks[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' };        // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน) — เจ้าของงานสั่งเปิดหมายเหตุ 20 ธ.ค.
-      const PS = JSON.parse(await env.KV.get('pubsel') || '{}');
-      return J({ items, marks, pubsel: PS });
+      return J({ items, marks, pubsel: (await effSel(env)).eff });
     }
     if (p === '/pubcell' && req.method === 'GET') {            // กล่องที่เจ้าหน้าที่เขตเลือกให้หน่วยดูอย่างเดียว (สำเนาตัดลิงก์/พาธแล้ว) — ส่งเฉพาะกล่องที่ได้รับเลือก
       const k = u.searchParams.get('k') || ''; if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
-      const PS = JSON.parse(await env.KV.get('pubsel') || '{}'), want = PS[k] || [];
+      const want = (await effSel(env)).eff[k] || [];      // ค่าเริ่มต้น = ทุกกล่องที่มีข้อมูล (ผู้ใช้สั่ง 20 ธ.ค.) · เจ้าหน้าที่เขตปิดรายช่องได้
       if (!want.length) return J({ boxes: {} });
       const S = JSON.parse(await env.KV.get('pub:' + k.slice(0, 10)) || '{}'), c = S[k] || {}, boxes = {};
       for (const t of want) if (c[t]) boxes[t] = c[t];
@@ -70,15 +69,15 @@ export default {
     }
     if (p === '/changelog' && req.method === 'GET') return J(JSON.parse(await env.KV.get('changelog') || '[]'));
     if (p === '/marks' && req.method === 'GET') return J(JSON.parse(await env.KV.get('marks') || '{}'));
-    if (p === '/pubsel' && req.method === 'GET') return J(JSON.parse(await env.KV.get('pubsel') || '{}'));
+    if (p === '/pubsel' && req.method === 'GET') return J((await effSel(env)).eff);
     if (p === '/pubsel' && req.method === 'POST') {            // เจ้าหน้าที่เขตเลือกกล่องที่แสดงในหน้าสาธารณะ: {set:{ "code|acc": ["subs","recon","age"] }} ([] = ปิด)
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
-      const ok = new Set(['subs', 'recon', 'age']), PS = JSON.parse(await env.KV.get('pubsel') || '{}'), set = b.set || {}; let n = 0;
+      const ok = new Set(['subs', 'recon', 'age']), { PS, idx } = await effSel(env), set = b.set || {}; let n = 0;
       for (const k of Object.keys(set).slice(0, 600)) {
         if (!/^\d{10}\|\d{10}$/.test(k)) continue;
-        const v = [...new Set((Array.isArray(set[k]) ? set[k] : []).filter(x => ok.has(x)))], pv = (PS[k] || []).join(',');
+        const v = ['subs', 'recon', 'age'].filter(x => (Array.isArray(set[k]) ? set[k] : []).includes(x)), df = (idx[k] || []).join(','), pv = (k in PS ? PS[k] : (idx[k] || [])).join(',');
         if (v.join(',') === pv) continue;
-        if (v.length) PS[k] = v; else delete PS[k]; n++;
+        if (v.join(',') === df) delete PS[k]; else PS[k] = v; n++;       // เท่าค่าเริ่มต้น = ลบ override · ปิดหมด = เก็บ [] ไว้ชัดเจน
         await logc(env, { y: 'pub', k, from: pv, to: v.join(','), by: String(b.by || '').slice(0, 60) });
       }
       await env.KV.put('pubsel', JSON.stringify(PS));
@@ -104,3 +103,11 @@ export default {
     return J({ error: 'not found' }, 404);
   }
 };
+
+// ค่าเริ่มต้นการแสดงกล่องในหน้าสาธารณะ = ทุกกล่องที่มีข้อมูล (pubidx สร้างโดย tools/pub_upload.py) · pubsel = ค่าที่เจ้าหน้าที่เขตแก้ทับรายช่อง (มี [] = ปิด)
+async function effSel(env) {
+  const PS = JSON.parse(await env.KV.get('pubsel') || '{}'), idx = JSON.parse(await env.KV.get('pubidx') || '{}'), eff = {};
+  for (const k in idx) { const v = k in PS ? PS[k] : idx[k]; if (v && v.length) eff[k] = v; }
+  for (const k in PS) if (!(k in idx) && PS[k].length) eff[k] = PS[k];
+  return { PS, idx, eff };
+}
