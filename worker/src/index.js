@@ -29,7 +29,7 @@ export default {
       const items = D.items.filter(x => A[x.id] && A[x.id].a === 'ยืนยันว่าผิด – แจ้งหน่วย' && (A[x.id].pub || '').trim())
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       const M = JSON.parse(await env.KV.get('marks') || '{}'), marks = {};
-      for (const k in M) marks[k] = { s: M[k].s, at: M[k].at };        // สาธารณะเห็นเฉพาะสถานะ+เวลา (ไม่เห็นชื่อผู้ยืนยัน/หมายเหตุ)
+      for (const k in M) marks[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' };        // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน) — เจ้าของงานสั่งเปิดหมายเหตุ 20 ธ.ค.
       return J({ items, marks });
     }
     if (p === '/login' && req.method === 'POST') {
