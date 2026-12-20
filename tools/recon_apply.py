@@ -5,6 +5,9 @@ P='out/doubts.json';d=json.load(open(P,encoding='utf-8'));R={}
 for f in glob.glob(S+'*.json'):
     try:R.update(json.load(open(f,encoding='utf-8')))
     except Exception as e:print('skip',f,e)
+for f in sorted(glob.glob(S.replace('/recon/','/recon_r2/')+'*.json')):   # ตรวจซ้ำรอบ 2 (20 ธ.ค.) ทับผลเดิม
+    try:R.update(json.load(open(f,encoding='utf-8')))
+    except Exception as e:print('skip',f,e)
 d['recon']=R;n=0
 for it in d['items']:
     r=R.get(it['code']+'|'+it['acc'])
