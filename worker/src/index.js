@@ -3,7 +3,7 @@
 const ORIGIN = 'https://healthregion1cfoai.github.io';
 const ITER = 100000;               // เพดานของ Workers WebCrypto
 const MAX_FAIL = 5, WINDOW = 900;  // ผิดเกิน 5 ครั้ง/15 นาที/IP → ล็อก
-const CM_GLOBAL_DAY = 100, CM_IP_DAY = 6, CM_CELL_DAY = 8;   // โควตาความคิดเห็น/วัน (กันสแปม + กันโควตาเขียน KV ฟรี 1,000/วัน)
+const CM_GLOBAL_DAY = 100, CM_IP_DAY = 6, CM_CELL_DAY = 8, CM_FAIL_DAY = 10;   // โควตาความคิดเห็น/วัน (กันสแปม + กันโควตาเขียน KV ฟรี 1,000/วัน)
 const GLOBAL_FAIL = 30;            // ผิดรวมทุก IP เกิน 30 ครั้ง/ชม. → ล็อกทั้งระบบชั่วคราว
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const unhex = s => Uint8Array.from(s.match(/../g).map(h => parseInt(h, 16)));
@@ -55,26 +55,39 @@ export default {
       if (await count(env, 'cm:g:' + day) >= CM_GLOBAL_DAY) return J({ error: 'วันนี้มีผู้ส่งความคิดเห็นเต็มโควตาของระบบแล้ว กรุณาส่งใหม่พรุ่งนี้ หรือติดต่อเจ้าหน้าที่เขตโดยตรง' }, 429);
       if (await count(env, 'cm:i:' + ip + ':' + day) >= CM_IP_DAY) return J({ error: 'ส่งความคิดเห็นจากเครื่องนี้ครบจำนวนต่อวันแล้ว' }, 429);
       const C = JSON.parse(await env.KV.get('cm:' + k) || '{"m":[]}'), dd = C.d && C.d.day === day ? C.d : { day, n: 0 };
+      const live = C.m.filter(x => !x.del), ph = normPh(phone);
+      if (live.length) {      // ช่องนี้มีความคิดเห็นปัจจุบันแล้ว → แก้ไขได้เฉพาะผู้ที่ใส่เบอร์โทรเดิมที่เคยแจ้งไว้ (เบอร์ไม่แสดงสาธารณะ)
+        if (!live.some(x => normPh(x.phone) === ph)) {
+          if (await count(env, 'cm:f:' + ip + ':' + day) >= CM_FAIL_DAY) return J({ error: 'ใส่เบอร์ไม่ตรงหลายครั้งเกินกำหนดของวันนี้' }, 429);
+          await bump(env, 'cm:f:' + ip + ':' + day, 172800);
+          return J({ error: 'ช่องนี้มีความคิดเห็นอยู่แล้ว การแก้ไขต้องใส่ "เบอร์โทรเดียวกับที่เคยแจ้งไว้" หากเบอร์เปลี่ยนหรือผู้ประสานงานเปลี่ยน กรุณาติดต่อเจ้าหน้าที่เขตเพื่อให้ปลดล็อก' }, 403);
+        }
+      }
       if (dd.n >= CM_CELL_DAY) return J({ error: 'ช่องนี้ได้รับความคิดเห็นครบจำนวนต่อวันแล้ว' }, 429);
       if (C.m.length >= 60) return J({ error: 'ช่องนี้มีความคิดเห็นครบจำนวนสูงสุดแล้ว กรุณาติดต่อเจ้าหน้าที่เขต' }, 429);
       const at = new Date().toISOString();
-      C.m.push({ id: hex(crypto.getRandomValues(new Uint8Array(4))), t, name, phone, at }); dd.n++; C.d = dd;
+      C.m.push({ id: hex(crypto.getRandomValues(new Uint8Array(4))), t, name, phone, at, ed: live.length > 0 }); dd.n++; C.d = dd;
       await env.KV.put('cm:' + k, JSON.stringify(C));
       const I = JSON.parse(await env.KV.get('cmidx') || '{}'); I[k] = at; await env.KV.put('cmidx', JSON.stringify(I));
       await bump(env, 'cm:g:' + day, 172800); await bump(env, 'cm:i:' + ip + ':' + day, 172800);
       return J({ ok: true, at });
+    }
+    if (p === '/cmpub' && req.method === 'GET') {            // ข้อความความคิดเห็นปัจจุบัน (สาธารณะ) — ไม่มีชื่อ/เบอร์/ประวัติ
+      const k = u.searchParams.get('k') || ''; if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
+      const live = JSON.parse(await env.KV.get('cm:' + k) || '{"m":[]}').m.filter(x => !x.del), c = live[live.length - 1];
+      return J(c ? { t: c.t, at: c.at, n: live.length } : {});
     }
     if ((p === '/cmview' || p === '/cmdel') && req.method === 'POST') {     // ต้องใส่รหัสหลังบ้านทุกครั้ง (ตรวจแบบเดียวกับ /login + ล็อกร่วม)
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
       const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
       const bad = await checkPw(req, env, b.pw); if (bad) return bad;
       const C = JSON.parse(await env.KV.get('cm:' + k) || '{"m":[]}');
-      if (p === '/cmview') return J({ msgs: C.m.map(m => ({ id: m.id, t: m.t, name: m.name, phone: m.phone, at: m.at, del: !!m.del, delAt: m.delAt || '' })).reverse() });
-      const m = C.m.find(x => x.id === String(b.id || '')); if (!m) return J({ error: 'ไม่พบข้อความ' }, 404);
-      if (!m.del) { m.del = true; m.delAt = new Date().toISOString(); await env.KV.put('cm:' + k, JSON.stringify(C));    // soft delete: เก็บเนื้อหาไว้ในประวัติ
-        const live = C.m.filter(x => !x.del), I = JSON.parse(await env.KV.get('cmidx') || '{}');
-        if (live.length) I[k] = live[live.length - 1].at; else delete I[k]; await env.KV.put('cmidx', JSON.stringify(I));
-        await logc(env, { y: 'cmdel', k, id: m.id }); }
+      if (p === '/cmview') return J({ msgs: C.m.map(m => ({ id: m.id, t: m.t, name: m.name, phone: m.phone, at: m.at, ed: !!m.ed, del: !!m.del, delAt: m.delAt || '' })).reverse() });
+      const live0 = C.m.filter(x => !x.del); if (!live0.length) return J({ error: 'ไม่มีความคิดเห็นที่ใช้งานอยู่' }, 404);
+      const now = new Date().toISOString(); for (const m of live0) { m.del = true; m.delAt = now; }          // soft delete ทั้งความคิดเห็นปัจจุบัน (ทุกฉบับแก้ไข) — เก็บเนื้อหาไว้เป็นประวัติ
+      await env.KV.put('cm:' + k, JSON.stringify(C));
+      const I = JSON.parse(await env.KV.get('cmidx') || '{}'); delete I[k]; await env.KV.put('cmidx', JSON.stringify(I));
+      await logc(env, { y: 'cmdel', k, n: live0.length });
       return J({ ok: true });
     }
     if (p === '/login' && req.method === 'POST') {
@@ -157,3 +170,4 @@ async function checkPw(req, env, pwRaw) {
   if (!pw || !eq(await pbkdf2(pw, unhex(env.SALT)), env.HASH)) { await bump(env, 'rl:' + ip, WINDOW); await bump(env, 'rl:all', 3600); await new Promise(r => setTimeout(r, 800)); return J({ error: 'รหัสผ่านไม่ถูกต้อง' }, 401); }
   return null;
 }
+function normPh(x) { let d = String(x || '').replace(/\D/g, ''); if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2); return d; }

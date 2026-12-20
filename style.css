@@ -67,3 +67,4 @@ td[data-cm]{cursor:pointer}.cmic{display:inline-block;margin-left:4px;vertical-a
 .cmbox{margin:12px 0;padding:10px 12px;border:1px solid #c7d4e8;border-radius:8px;background:#f7faff}.cmhint{background:#fff8e1;border-left:4px solid #f0a500;padding:8px 10px;font-size:14px;border-radius:4px;margin:8px 0}
 .cml{display:block;font-size:14px;font-weight:700;margin:8px 0 3px}.cmbox textarea,.cmbox input[type=text],.cmbox input:not([type]),.cmbox input[type=password]{width:100%;box-sizing:border-box;padding:7px;border:1px solid #b9c3d3;border-radius:6px;font:inherit}
 .cmmsg{border:1px solid #d5dbe5;background:#fff;border-radius:6px;padding:8px 10px;margin:6px 0;font-size:14px}.cmmsg.cmdel{opacity:.55;background:#f3f3f3}
+.cmcurb{background:#eef6ff;border:1px solid #9cc0ee;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:14px}

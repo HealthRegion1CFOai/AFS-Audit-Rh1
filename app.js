@@ -235,28 +235,41 @@ function dxBox(r,a,diff){const s=(DB.subs||{})[key(r)+'|'+a];if(!s||(!s.dx&&!(s.
 /* ===== ความคิดเห็นจากหน่วยบริการ (ส่งต่อท้ายได้หลายครั้ง · เนื้อหา/ชื่อ/เบอร์ เห็นเฉพาะเจ้าหน้าที่เขตที่ใส่รหัสหลังบ้าน) ===== */
 const cmth=d=>new Date(d).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});
 function cmBox(k,a){const kk=k+'|'+a,has=!!CM[kk];
- const form=ADMIN?'':`<div class="cmhint">💡 <b>แสดงความคิดเห็นถึงเจ้าหน้าที่เขตได้ที่นี่</b><br>เมื่อส่งสำเร็จ ช่องนี้จะมีไอคอน ${CMSVG} ในตาราง (ไอคอนเดียวต่อช่อง) · ส่งซ้ำเพื่อแก้ไข/เพิ่มเติมได้หลายครั้ง ข้อความใหม่จะต่อท้ายข้อความเดิม เจ้าหน้าที่เขตอ่านฉบับล่าสุดและดูประวัติได้</div>
- <label class="cml">ความคิดเห็น / ข้อชี้แจง *</label><textarea id="cmt" rows="4" maxlength="1500" placeholder="เช่น ได้แนบทะเบียนคุมเพิ่มแล้วเมื่อวันที่ ..."></textarea>
- <label class="cml">ชื่อผู้ติดต่อ *</label><input id="cmn" maxlength="80" placeholder="ชื่อ-สกุล ของผู้ประสานงาน" autocomplete="off">
- <label class="cml">เบอร์โทรศัพท์ *</label><input id="cmp" maxlength="20" inputmode="tel" placeholder="เช่น 081-234-5678" autocomplete="off">
+ const form=ADMIN?'':`<div class="cmhint">💡 <b>แสดงความคิดเห็นถึงเจ้าหน้าที่เขตได้ที่นี่</b><br>ข้อความความคิดเห็น<b>แสดงให้ทุกคนเห็น</b>ในหน้านี้ · เมื่อส่งสำเร็จ ช่องนี้จะมีไอคอน ${CMSVG} ในตาราง · กลับมา<b>แก้ไขได้</b> โดยใส่<b>เบอร์โทรเดียวกับที่เคยแจ้งไว้</b>เพื่อยืนยันว่าเป็นผู้แก้ไข</div>
+ <div id="cmcur"></div>
+ <label class="cml">ความคิดเห็น / ข้อชี้แจง * <span class="mut">(แสดงสาธารณะ)</span></label><textarea id="cmt" rows="4" maxlength="1500" placeholder="เช่น ได้แนบทะเบียนคุมเพิ่มแล้วเมื่อวันที่ ..."></textarea>
+ <label class="cml">ชื่อผู้ติดต่อ * <span class="mut">(เห็นเฉพาะเจ้าหน้าที่เขต)</span></label><input id="cmn" maxlength="80" placeholder="ชื่อ-สกุล ของผู้ประสานงาน" autocomplete="off">
+ <label class="cml">เบอร์โทรศัพท์ * <span class="mut">(เห็นเฉพาะเจ้าหน้าที่เขต)</span></label><input id="cmp" maxlength="20" inputmode="tel" placeholder="เช่น 081-234-5678" autocomplete="off">
  <input id="cmh" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px" aria-hidden="true">
- <div class="mut" style="margin-top:6px">🔒 ข้อความ ชื่อ และเบอร์โทร เห็นได้เฉพาะเจ้าหน้าที่สำนักงานเขต<br>📎 หากต้องการแนบไฟล์: ขอให้อัปโหลดขึ้น Google Drive ของท่านเองตั้งแชร์เป็น "ทุกคนที่มีลิงก์" แล้ววางลิงก์ในช่องข้อความนี้ (ระบบไม่รับอัปโหลดไฟล์โดยตรง) · กรุณาอย่าใส่ข้อมูลผู้ป่วยหรือเลขบัตรประชาชน</div>
+ <div class="mut" style="margin-top:6px">🔒 <b>ชื่อและเบอร์โทร</b> เห็นได้เฉพาะเจ้าหน้าที่สำนักงานเขต ไม่แสดงสาธารณะ · ส่วน<b>ข้อความ</b>ทุกคนเห็น (กรุณาอย่าใส่ชื่อบุคคลหรือข้อมูลส่วนตัวในข้อความ)<br>📎 หากต้องการแนบไฟล์: ขอให้อัปโหลดขึ้น Google Drive ของท่านเองตั้งแชร์เป็น "ทุกคนที่มีลิงก์" แล้ววางลิงก์ในช่องข้อความนี้ (ระบบไม่รับอัปโหลดไฟล์โดยตรง) · กรุณาอย่าใส่ข้อมูลผู้ป่วยหรือเลขบัตรประชาชน<br><span id="cmdr">💾 ระบบบันทึกร่างที่พิมพ์ไว้ในเครื่องนี้อัตโนมัติ — ถ้าเผลอปิดหน้าต่าง เปิดช่องเดิมแล้วข้อความจะกลับมา</span></div>
  <button class="btn pri" id="cms" style="margin-top:8px">ส่งความคิดเห็น</button> <span id="cmm" class="mut"></span>`;
- return `<div class="cmbox"><b>${CMSVG} ความคิดเห็นจากหน่วยบริการ</b> <span id="cmst" class="mut">${has?'· มีข้อความที่ส่งมาแล้ว (ล่าสุด '+esc(cmth(CM[kk]))+')':''}</span>
- <div id="cmvw" style="margin:6px 0">${has?'<button class="btn" id="cmv">🔐 เจ้าหน้าที่เขต: ดูความคิดเห็น</button>':''}</div><div id="cmlist"></div>${form}</div>`}
-function cmInit(k,a){const kk=k+'|'+a;
+ return `<div class="cmbox"><b>${CMSVG} ความคิดเห็นจากหน่วยบริการ</b> <span id="cmst" class="mut">${has?'· มีความคิดเห็นแล้ว (ล่าสุด '+esc(cmth(CM[kk]))+')':''}</span>
+ <div id="cmvw" style="margin:6px 0">${has?'<button class="btn" id="cmv">🔐 เจ้าหน้าที่เขต: ดูชื่อ/เบอร์/ประวัติ</button>':''}</div><div id="cmlist"></div>${form}</div>`}
+const cmLS=(f)=>{try{return f()}catch(e){return null}};
+async function cmCur(kk){const box=$('#cmcur');if(!box)return;if(!CM[kk]){box.innerHTML='';return}
+ try{const r=await api('/cmpub?k='+encodeURIComponent(kk));if(!r.t){box.innerHTML='';return}
+  box.innerHTML=`<div class="cmcurb"><b>💬 ความคิดเห็นปัจจุบันของหน่วย</b> <span class="mut">(ทุกคนเห็น · แก้ไขล่าสุด ${esc(cmth(r.at))}${r.n>1?' · แก้ไข '+(r.n-1)+' ครั้ง':''})</span><div style="white-space:pre-line;overflow-wrap:anywhere;margin:4px 0">${esc(r.t)}</div>${ADMIN?'':'<button class="btn" id="cmed">✏️ แก้ไขความคิดเห็นนี้</button>'}</div>`;
+  const e=$('#cmed');if(e)e.onclick=()=>{$('#cmt').value=r.t;$('#cmt').dispatchEvent(new Event('input'));$('#cmt').focus();$('#cms').textContent='บันทึกการแก้ไข';$('#cmm').style.color='';$('#cmm').textContent='ใส่เบอร์โทรเดียวกับที่เคยแจ้งไว้ เพื่อยืนยันการแก้ไข'}}catch(e){box.innerHTML=''}}
+function cmInit(k,a){const kk=k+'|'+a,DK='afs_cmdraft:'+kk;
  const v=$('#cmv');if(v)v.onclick=()=>cmAsk(kk);
- const s=$('#cms');if(s)s.onclick=async()=>{const m=$('#cmm');m.style.color='';m.textContent='กำลังส่ง…';s.disabled=true;
+ const s=$('#cms');if(!s){if(ADMIN&&CM[kk])cmCur(kk);return}
+ cmCur(kk);
+ const prof=cmLS(()=>JSON.parse(localStorage.getItem('afs_cmprof')||'{}'))||{},dr=cmLS(()=>JSON.parse(localStorage.getItem(DK)||'null'));
+ $('#cmn').value=(dr&&dr.n)||prof.n||'';$('#cmp').value=(dr&&dr.p)||prof.p||'';if(dr&&dr.t){$('#cmt').value=dr.t;$('#cmdr').innerHTML='💾 <b style="color:#1E8449">กู้คืนร่างที่ยังไม่ได้ส่งให้แล้ว</b> (บันทึกเมื่อ '+esc(cmth(dr.at))+')'}
+ const save=()=>cmLS(()=>{const d={t:$('#cmt').value,n:$('#cmn').value,p:$('#cmp').value,at:new Date().toISOString()};if(d.t.trim())localStorage.setItem(DK,JSON.stringify(d));else localStorage.removeItem(DK)});
+ ['cmt','cmn','cmp'].forEach(i=>$('#'+i).addEventListener('input',save));
+ s.onclick=async()=>{const m=$('#cmm');m.style.color='';m.textContent='กำลังส่ง…';s.disabled=true;const edit=!!document.getElementById('cmed')||s.textContent!=='ส่งความคิดเห็น';
   try{const r=await api('/cmt',{method:'POST',body:JSON.stringify({k:kk,t:$('#cmt').value,name:$('#cmn').value,phone:$('#cmp').value,hp:$('#cmh').value})});CM[kk]=r.at||new Date().toISOString();
-   m.style.color='#1E8449';m.innerHTML='✅ <b>แสดงความคิดเห็นสำเร็จแล้ว</b> — ช่องนี้จะมีไอคอน '+CMSVG+' ในตาราง · ส่งเพิ่ม/แก้ไขได้อีก';$('#cmt').value='';render();
-   $('#cmst').textContent='· มีข้อความที่ส่งมาแล้ว';if(!$('#cmv')){$('#cmvw').innerHTML='<button class="btn" id="cmv">🔐 เจ้าหน้าที่เขต: ดูความคิดเห็น</button>';$('#cmv').onclick=()=>cmAsk(kk)}
-  }catch(e){m.style.color='#c0392b';m.textContent='ส่งไม่สำเร็จ: '+e.message}finally{s.disabled=false}}}
+   MDIRTY=false;cmLS(()=>{localStorage.removeItem(DK);localStorage.setItem('afs_cmprof',JSON.stringify({n:$('#cmn').value,p:$('#cmp').value}))});
+   m.style.color='#1E8449';m.innerHTML='✅ <b>'+(edit?'บันทึกการแก้ไขความคิดเห็นสำเร็จแล้ว':'แสดงความคิดเห็นสำเร็จแล้ว')+'</b> — ช่องนี้มีไอคอน '+CMSVG+' ในตาราง · กลับมาแก้ไขได้ด้วยเบอร์โทรเดิม';$('#cmt').value='';s.textContent='ส่งความคิดเห็น';render();
+   $('#cmst').textContent='· มีความคิดเห็นแล้ว';$('#cmdr').textContent='💾 ระบบบันทึกร่างที่พิมพ์ไว้ในเครื่องนี้อัตโนมัติ';cmCur(kk);if(!$('#cmv')){$('#cmvw').innerHTML='<button class="btn" id="cmv">🔐 เจ้าหน้าที่เขต: ดูชื่อ/เบอร์/ประวัติ</button>';$('#cmv').onclick=()=>cmAsk(kk)}
+  }catch(e){m.style.color='#c0392b';m.textContent='ส่งไม่สำเร็จ: '+e.message+' (ร่างของท่านยังถูกเก็บไว้ในเครื่องนี้)'}finally{s.disabled=false}}}
 function cmAsk(kk){$('#cmvw').innerHTML='<input type="password" id="cmpw" autocomplete="off" placeholder="รหัสผ่านเจ้าหน้าที่ (รหัสเดียวกับหลังบ้าน)" style="max-width:300px"> <button class="btn pri" id="cmgo">เข้าดู</button> <span class="mut" id="cmerr"></span>';
  const go=async()=>{const pw=$('#cmpw').value;if(!pw)return;try{await cmShow(kk,pw)}catch(e){$('#cmerr').style.color='#c0392b';$('#cmerr').textContent=e.message}};$('#cmgo').onclick=go;$('#cmpw').onkeydown=e=>{if(e.key==='Enter')go()};$('#cmpw').focus()}
 async function cmShow(kk,pw){const r=await api('/cmview',{method:'POST',body:JSON.stringify({k:kk,pw})});
  const lk=t=>esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
- const live=r.msgs.filter(m=>!m.del).length;if(!live){delete CM[kk];render()}
- $('#cmvw').innerHTML='<span class="mut">🔓 เห็นเฉพาะเจ้าหน้าที่ · ประวัติทั้งหมด '+r.msgs.length+' ข้อความ (ใหม่สุดอยู่บน)</span>';
- $('#cmlist').innerHTML=r.msgs.map((m,i)=>`<div class="cmmsg${m.del?' cmdel':''}"><div style="white-space:pre-line;overflow-wrap:anywhere">${lk(m.t)}</div><div class="mut">${esc(m.name)} · ☎ ${esc(m.phone)} · ${esc(cmth(m.at))}${i===0&&!m.del?' · <b>ฉบับล่าสุด</b>':''}${m.del?' · <b>ลบแล้ว '+esc(cmth(m.delAt))+' (เก็บไว้เป็นประวัติ)</b>':''}</div>${m.del?'':`<button class="btn" data-cmd="${esc(m.id)}">🗑 ลบ</button><span id="cmc${esc(m.id)}"></span>`}</div>`).join('')||'<div class="mut">ยังไม่มีข้อความ</div>';
- document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{const id=b.dataset.cmd;$('#cmc'+id).innerHTML=' <b style="color:#c0392b">ยืนยันลบ — ใส่รหัสผ่านอีกครั้ง:</b> <input type="password" id="cmpw2" autocomplete="off" style="max-width:220px"> <button class="btn" id="cmok" style="background:#c0392b;color:#fff">ยืนยันลบ</button> <span class="mut" id="cmerr2"></span>';b.style.display='none';
-  $('#cmok').onclick=async()=>{try{await api('/cmdel',{method:'POST',body:JSON.stringify({k:kk,id,pw:$('#cmpw2').value})});await cmShow(kk,pw)}catch(e){$('#cmerr2').style.color='#c0392b';$('#cmerr2').textContent=e.message}}})}
+ const live=r.msgs.filter(m=>!m.del),cur=live[0]&&live[0].id;if(!live.length){delete CM[kk];render()}
+ $('#cmvw').innerHTML='<span class="mut">🔓 เห็นเฉพาะเจ้าหน้าที่ · ประวัติทั้งหมด '+r.msgs.length+' ฉบับ (ใหม่สุดอยู่บน)</span> '+(live.length?'<button class="btn" id="cmdall" style="color:#c0392b">🗑 ลบความคิดเห็นของช่องนี้</button><span id="cmdc"></span>':'');
+ $('#cmlist').innerHTML=r.msgs.map(m=>`<div class="cmmsg${m.del?' cmdel':''}"><div style="white-space:pre-line;overflow-wrap:anywhere">${lk(m.t)}</div><div class="mut">${esc(m.name)} · ☎ ${esc(m.phone)} · ${esc(cmth(m.at))}${m.id===cur?' · <b>ฉบับปัจจุบัน (แสดงสาธารณะ)</b>':''}${m.ed&&!m.del&&m.id!==cur?' · ฉบับแก้ไขก่อนหน้า':''}${m.del?' · <b>ลบแล้ว '+esc(cmth(m.delAt))+' (เก็บไว้เป็นประวัติ)</b>':''}</div></div>`).join('')||'<div class="mut">ยังไม่มีข้อความ</div>';
+ const d=$('#cmdall');if(d)d.onclick=()=>{d.style.display='none';$('#cmdc').innerHTML=' <b style="color:#c0392b">ยืนยันลบ — ใส่รหัสผ่านอีกครั้ง:</b> <input type="password" id="cmpw2" autocomplete="off" style="max-width:220px"> <button class="btn" id="cmok" style="background:#c0392b;color:#fff">ยืนยันลบ</button> <span class="mut" id="cmerr2"></span>';
+  $('#cmok').onclick=async()=>{try{await api('/cmdel',{method:'POST',body:JSON.stringify({k:kk,pw:$('#cmpw2').value})});await cmShow(kk,pw);cmCur(kk)}catch(e){$('#cmerr2').style.color='#c0392b';$('#cmerr2').textContent=e.message}}}}
