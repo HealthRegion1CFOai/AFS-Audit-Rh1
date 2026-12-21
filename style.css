@@ -68,3 +68,15 @@ td[data-cm]{cursor:pointer}.cmic{display:inline-block;margin-left:4px;vertical-a
 .cml{display:block;font-size:14px;font-weight:700;margin:8px 0 3px}.cmbox textarea,.cmbox input[type=text],.cmbox input:not([type]),.cmbox input[type=password]{width:100%;box-sizing:border-box;padding:7px;border:1px solid #b9c3d3;border-radius:6px;font:inherit}
 .cmmsg{border:1px solid #d5dbe5;background:#fff;border-radius:6px;padding:8px 10px;margin:6px 0;font-size:14px}.cmmsg.cmdel{opacity:.55;background:#f3f3f3}
 .cmcurb{background:#eef6ff;border:1px solid #9cc0ee;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:14px}
+
+/* เลือกหมวด + คอลัมน์หมวด 7-18 */
+td.gx{font-size:12px;line-height:1.25;text-align:center;min-width:104px}td.gx small{font-size:10.5px;color:#667}
+td.gx-w{background:#f4f5f7;color:#99a}td.gx-n{background:#d3f3de}td.gx-p{background:#eaf3fb}td.gx-d{background:#fdecea;color:#922}td.gx-l{background:#fff4e0;color:#8a5a00}
+th.gxh{background:#5b3f9e!important;color:#fff}th.gxh .mut{color:#e5dcff}
+.gmod{position:fixed;inset:0;background:#0f1b2b99;display:none;align-items:center;justify-content:center;z-index:60;padding:14px}.gmod.on{display:flex}
+.gbox{background:#fff;border-radius:14px;max-width:720px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px #0006}
+.gh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e3e8ef;font-size:16px}.gh button{border:0;background:#eef2f6;border-radius:50%;width:30px;height:30px;font-size:18px;cursor:pointer}
+.gb{padding:10px 16px 16px;overflow:auto}.gq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.gr{border-bottom:1px solid #eef0f4;padding:6px 0}.gr label{display:flex;gap:10px;align-items:center;cursor:pointer}.gr input{width:18px;height:18px}
+.gn{background:#1F4E79;color:#fff;border-radius:50%;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.gt small{display:block;color:#667;font-size:12px}.gd{margin:4px 0 0 52px}.gd summary{cursor:pointer;color:#1F4E79;font-size:13px}.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 12px;font-size:12px;margin-top:4px}.gl b{color:#1F4E79}
