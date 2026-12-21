@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>สรุปผลการตรวจเอกสารประกอบงบการเงิน AFS ปี 2569 — เขตสุขภาพที่ 1</title>
+<style>
+body{font-family:Sarabun,Tahoma,sans-serif;margin:0;background:#f4f6f9;color:#1d2733;overflow-wrap:anywhere}
+header{background:#1F4E79;color:#fff;padding:14px 18px}header h1{margin:0 0 4px;font-size:21px}header p{margin:0;font-size:14px;opacity:.9}header a{color:#ffd966;margin-right:14px}
+main{max-width:1100px;margin:auto;padding:12px 14px 40px}
+.card{background:#fff;border:1px solid #d9e0ea;border-radius:12px;padding:14px 16px;margin:14px 0;box-shadow:0 1px 3px #0001}
+.card h2{margin:0 0 8px;font-size:18px;color:#1F4E79}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k{border-radius:10px;padding:10px 12px;background:#eef3f9}.k b{display:block;font-size:28px;line-height:1.1}.k span{font-size:13px;color:#445}
+.bar{display:flex;height:20px;border-radius:10px;overflow:hidden;background:#e5e9ee;margin:8px 0}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:4px 0}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #e3e8ef;padding:6px 8px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#eaf0f7;color:#1F4E79}
+.mb{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#e5e9ee;min-width:120px}
+.tw{overflow-x:auto}.mut{color:#667;font-size:13px}li{margin:5px 0}
+.c1{background:#1E8449}.c2{background:#c0392b}.c3{background:#9aa5b1}.c4{background:#7bc89b}.c5{background:#e0a000}.c6{background:#d5dbe3}
+</style></head><body>
+<header><h1>สรุปผลการตรวจเอกสารประกอบงบการเงิน (AFS) ปีงบประมาณ 2569</h1><p>สำนักงานเขตสุขภาพที่ 1 · 115 หน่วยบริการ · ข้อมูลยอด AFS ณ <span id="asof"></span> · ผลยืนยันของเจ้าหน้าที่เขต ณ <span id="masof"></span></p><p style="margin-top:6px"><a href="./">หน้าติดตามสาธารณะ</a><a href="flow.html">ผังการทำงาน</a><a href="admin.html">หลังบ้าน (เจ้าหน้าที่)</a></p></header>
+<main>
+<div class="card"><h2>ภาพรวม</h2><div id="kpi" class="kpi"></div><div id="bar" class="bar"></div><div class="lg" id="lg"></div><p class="mut" style="margin:6px 0 0">นับเป็น "ช่อง" = 1 หน่วย × 1 หมวดบัญชี (115 หน่วย × 6 หมวด = 690 ช่อง) · ผลตรวจเบื้องต้นโดย AI จะถูกเจ้าหน้าที่เขตยืนยันอีกชั้นหนึ่ง</p></div>
+<div class="card"><h2>จุดที่ควรทราบ</h2><ul id="pts"></ul></div>
+<div class="card"><h2>ผลรายหมวดบัญชี (6 หมวดที่ต้องเสร็จภายใน 21 ธ.ค. 69)</h2><div class="tw"><table id="t1"></table></div></div>
+<div class="card"><h2>ผลรายจังหวัด</h2><div class="tw"><table id="t2"></table></div></div>
+<div class="card"><h2>ข้อสงสัยที่ AI ตั้งให้หน่วยชี้แจง</h2><div id="dq"></div></div>
+<div class="card"><h2>กำหนดการและขั้นต่อไป</h2><ul>
+<li><b>2 ธ.ค. 69</b> ระบบ AFS เปิดใช้งานจริง · <b>1–31 ธ.ค.</b> หน่วยบริการส่งรายละเอียดประกอบการตรวจ · <b>15 ธ.ค.</b> ประชุมชี้แจงผ่าน TMN</li>
+<li><b>16–21 ธ.ค.</b> เขตตรวจ 6 หมวดแรก (ช่วงที่ดำเนินการอยู่) · <b>22–30 ธ.ค.</b> ตรวจ 12 หมวดที่เหลือ · <b>21–25 ธ.ค.</b> สตง. ตรวจที่กองบริหารการคลัง · <b>31 ธ.ค.</b> กำหนดส่งข้อมูลทั้งหมด</li>
+<li>ต่อไป: ให้หน่วยตอบข้อสงสัยและแก้ไขเอกสาร · แจ้งหน่วยที่ยังไม่แชร์สิทธิ์ไฟล์แนบ · ตรวจ 12 หมวดที่เหลือ (ยังไม่เริ่ม)</li></ul></div>
+<p class="mut">หน้านี้แสดงตัวเลขสรุปเท่านั้น ไม่ระบุชื่อหน่วยบริการหรือเจ้าหน้าที่ · รายละเอียดรายหน่วยดูที่หน้าติดตามสาธารณะ</p>
+</main>
+<script>
+const D=/*EXEC_DATA*/{"asof": "2026-12-20", "marksAsof": "2026-12-20 14:14", "units": 115, "cells": 690, "tot": {"mk": 108, "mf": 91, "no": 287, "ok": 13, "ans": 8, "dbt": 136, "none": 47}, "byacc": [{"code": "1101020501", "name": "เงินฝากคลัง", "mk": 33, "mf": 4, "no": 76, "ok": 0, "ans": 1, "dbt": 1, "none": 0}, {"code": "1102010101", "name": "ล/นเงินยืม-ในงปม.", "mk": 19, "mf": 2, "no": 83, "ok": 0, "ans": 1, "dbt": 1, "none": 9}, {"code": "1102010102", "name": "ล/นเงินยืม-นอกงปม.", "mk": 16, "mf": 4, "no": 82, "ok": 1, "ans": 1, "dbt": 1, "none": 10}, {"code": "1102010108", "name": "ล/นเงินยืม-นอก รพ.", "mk": 17, "mf": 14, "no": 38, "ok": 7, "ans": 5, "dbt": 13, "none": 21}, {"code": "1102050101", "name": "ล/น การค้า-ภาครัฐ", "mk": 11, "mf": 36, "no": 5, "ok": 2, "ans": 0, "dbt": 58, "none": 3}, {"code": "1102050102", "name": "ล/น การค้า-ภายนอก", "mk": 12, "mf": 31, "no": 3, "ok": 3, "ans": 0, "dbt": 62, "none": 4}], "byprov": [{"prov": "เชียงใหม่", "units": 28, "mk": 23, "mf": 6, "no": 75, "ok": 2, "ans": 8, "dbt": 51, "none": 3}, {"prov": "ลำพูน", "units": 9, "mk": 12, "mf": 13, "no": 26, "ok": 0, "ans": 0, "dbt": 0, "none": 3}, {"prov": "ลำปาง", "units": 15, "mk": 13, "mf": 30, "no": 36, "ok": 3, "ans": 0, "dbt": 0, "none": 8}, {"prov": "แพร่", "units": 9, "mk": 3, "mf": 3, "no": 25, "ok": 5, "ans": 0, "dbt": 15, "none": 3}, {"prov": "น่าน", "units": 16, "mk": 7, "mf": 10, "no": 45, "ok": 1, "ans": 0, "dbt": 24, "none": 9}, {"prov": "พะเยา", "units": 10, "mk": 17, "mf": 8, "no": 21, "ok": 0, "ans": 0, "dbt": 11, "none": 3}, {"prov": "เชียงราย", "units": 20, "mk": 23, "mf": 1, "no": 42, "ok": 2, "ans": 0, "dbt": 35, "none": 17}, {"prov": "แม่ฮ่องสอน", "units": 8, "mk": 10, "mf": 20, "no": 17, "ok": 0, "ans": 0, "dbt": 0, "none": 1}], "doubts": 454, "answered": 220, "types": [["ไฟล์ไม่มี", 132], ["รูปแบบ", 114], ["ยอด", 77], ["ข้อสังเกต", 52], ["ลายเซ็น", 48], ["ไม่พบเอกสาร", 12], ["ทะเบียนคุม", 8], ["ไฟล์ซ้ำ", 5]], "links": 1762, "badlinks": 28, "badunits": 8}/*END*/;
+const $=s=>document.querySelector(s),n=x=>x.toLocaleString('th-TH'),pc=(a,b)=>b?(a/b*100).toFixed(1)+'%':'-';
+const KS=[['mk','เขตยืนยันถูกต้อง','c1'],['mf','เขตยืนยันว่ามีประเด็น','c2'],['no','ไม่มีรายการบัญชี','c3'],['ok','AI ตรวจแล้ว ไม่พบประเด็น','c4'],['ans','มีข้อสงสัย ตอบแล้ว','c4'],['dbt','มีข้อสงสัย รอตอบ/รอเขต','c5'],['none','ยังไม่ได้ตรวจ','c6']];
+const T=D.tot,all=D.cells,done=T.mk+T.mf+T.no,ai=T.ok+T.ans+T.dbt;
+$('#asof').textContent=D.asof;$('#masof').textContent=D.marksAsof;
+$('#kpi').innerHTML=[[pc(done,all),'ความคืบหน้า (เขตยืนยัน+ไม่มียอด)','#1E8449'],[pc(done+ai,all),'รวมที่ AI ตรวจแล้ว','#2874A6'],[n(T.mk+T.mf),'ช่องที่เขตยืนยันแล้ว','#1E8449'],[n(T.dbt),'ช่องที่ยังมีข้อสงสัยค้าง','#b9770e'],[n(T.none),'ช่องที่ยังไม่ได้ตรวจ','#667']].map(k=>`<div class="k"><b style="color:${k[2]}">${k[0]}</b><span>${k[1]}</span></div>`).join('');
+const bar=(o,t)=>KS.map(k=>`<div class="${k[2]}" style="flex:${o[k[0]]}" title="${k[1]} ${o[k[0]]}"></div>`).join('');
+$('#bar').innerHTML=bar(T);$('#lg').innerHTML=KS.map(k=>`<span><i class="${k[2]}"></i>${k[1]} ${n(T[k[0]])}</span>`).join('');
+const ac=Object.fromEntries(D.byacc.map(a=>[a.code,a]));
+$('#pts').innerHTML=[
+`ตรวจแล้วเบื้องต้น ${n(done+ai)} จาก ${n(all)} ช่อง (${pc(done+ai,all)}) · ที่เหลือยังไม่ได้ตรวจ ${n(T.none)} ช่อง ส่วนใหญ่อยู่ในหมวดลูกหนี้เงินยืม`,
+`หมวดที่มีประเด็นมากที่สุดคือ <b>ลูกหนี้การค้า (1102050101 ภาครัฐ, 1102050102 ภายนอก)</b> — เขตยืนยันว่ามีประเด็น ${ac['1102050101'].mf+ac['1102050102'].mf} ช่อง และมีข้อสงสัยรอชี้แจงอีก ${ac['1102050101'].dbt+ac['1102050102'].dbt} ช่อง เพราะต้องกระทบทะเบียนลูกหนี้รายตัวและช่วงอายุหนี้`,
+`ข้อสงสัยที่ระบบตั้งไว้ทั้งหมด ${n(D.doubts)} ข้อ ได้รับคำตอบ/ชี้แจงแล้ว ${n(D.answered)} ข้อ (${pc(D.answered,D.doubts)})`,
+`ไฟล์แนบที่เปิดไม่ได้ (หน่วยยังไม่เปิดสิทธิ์แชร์) ${D.badlinks} ลิงก์ จาก ${D.badunits} หน่วย — ต้องแจ้งให้หน่วยเปิดสิทธิ์แล้วตรวจซ้ำ`,
+`ผลตรวจเทียบยอด AFS กับงบทดลอง New GFMIS ตรงกันเป็นส่วนใหญ่ ประเด็นที่พบมากเป็นเรื่องเอกสารแนบไม่ครบ/ผิดรูปแบบ มากกว่ายอดไม่ตรง`].map(x=>`<li>${x}</li>`).join('');
+const row=(a,lab)=>{const d=a.mk+a.mf+a.no,t=KS.reduce((s,k)=>s+a[k[0]],0);return `<tr><td>${lab}</td><td>${n(t)}</td><td>${n(a.mk+a.mf)}</td><td>${n(a.no)}</td><td>${n(a.ok+a.ans+a.dbt)}</td><td>${n(a.none)}</td><td style="min-width:140px"><div class="mb">${bar(a)}</div></td><td>${pc(d+a.ok+a.ans+a.dbt,t)}</td></tr>`};
+const H='<tr><th>รายการ</th><th>ช่อง</th><th>เขตยืนยัน</th><th>ไม่มียอด</th><th>AI ตรวจแล้ว</th><th>ยังไม่ตรวจ</th><th>สัดส่วน</th><th>ตรวจแล้ว</th></tr>';
+$('#t1').innerHTML=H+D.byacc.map(a=>row(a,`${a.code}<br><span class="mut">${a.name}</span>`)).join('')+row(T,'<b>รวม</b>');
+$('#t2').innerHTML=H+D.byprov.map(p=>row(p,`${p.prov} <span class="mut">(${p.units} หน่วย)</span>`)).join('')+row(T,'<b>รวมเขต 1</b>');
+const mx=Math.max(...D.types.map(t=>t[1]));
+$('#dq').innerHTML=`<table>${D.types.map(t=>`<tr><td>${t[0]}</td><td style="width:60%"><div class="mb" style="min-width:0"><div class="c5" style="flex:${t[1]}"></div><div style="flex:${mx-t[1]}"></div></div></td><td>${n(t[1])}</td></tr>`).join('')}</table><p class="mut">ประเภท "ไฟล์ไม่มี" = AI ไม่พบเอกสารตามที่ต้องแนบ · "รูปแบบ" = ไม่ตรงแบบฟอร์มทางการ · "ยอด" = ยอดในเอกสารไม่ตรง · "ลายเซ็น" = ผู้จัดทำ/ผู้รับรองไม่ครบ</p>`;
+</script></body></html>
