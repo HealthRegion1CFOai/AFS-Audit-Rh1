@@ -80,3 +80,6 @@ th.gxh{background:#5b3f9e!important;color:#fff}th.gxh .mut{color:#e5dcff}
 .gr{border-bottom:1px solid #eef0f4;padding:6px 0}.gr label{display:flex;gap:10px;align-items:center;cursor:pointer}.gr input{width:18px;height:18px}
 .gn{background:#1F4E79;color:#fff;border-radius:50%;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
 .gt small{display:block;color:#667;font-size:12px}.gd{margin:4px 0 0 52px}.gd summary{cursor:pointer;color:#1F4E79;font-size:13px}.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 12px;font-size:12px;margin-top:4px}.gl b{color:#1F4E79}
+
+.gcn{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.gc{border:1px solid;border-radius:12px;padding:0 8px;font-size:12px;background:#fff}.gc b{font-weight:700}
+.gnd{font-size:12.5px;background:#EAF1F8;color:#1F4E79;border-radius:12px;padding:0 9px}.gnd b{font-weight:700}
