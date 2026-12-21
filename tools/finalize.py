@@ -30,7 +30,7 @@ def lst(code,acc):
 d['checks']={}
 S='C:/Users/LENOVO/AppData/Local/Temp/claude/s/529106065144/scratchpad/'
 V={}
-for f in ('verdictA.json','verdictB.json'):
+for f in ('verdictA.json','verdictB.json','verdictC.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8')))
 for f in ('resultPhrae.json','resultNan.json','resultMhs.json','resultCnx.json','resultLpn.json','resultLpg.json','resultHosB.json','resultHosC.json','resultHosD.json','resultHosA.json'):
     if os.path.exists(S+f): V.update(json.load(open(S+f,encoding='utf-8'))['verdicts'])
