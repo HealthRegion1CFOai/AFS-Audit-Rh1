@@ -15,6 +15,10 @@ def st(r,c):
     m=(MK.get(key(r)+'|'+c) or {}).get('s') or (r['v'].get(c) if r['v'].get(c) in OKS else '')
     if m:return 'no' if m=='ไม่มีรายการบัญชี' else 'mk' if m in OKS else 'mf'
     if c in (r.get('z') or []) and zn(r,c)==0:return 'no'
+    if c in (r.get('z') or []) and zn(r,c)==-1:
+        q=DB['subs'].get(key(r)+'|'+c)
+        unit_has=any(k.startswith(key(r)+'|') for k in DB['subs'])
+        if not DB['links'].get(key(r)+'|'+c) and ((q and q['top']==0 and q['ngf']==0) or (not q and unit_has)):return 'no'
     if r['v'].get(c)=='ไม่มีรายการบัญชี':return 'no'
     d=dub.get((key(r),c),[])
     if d:return 'ans' if all((AN.get(x['id']) or {}).get('a') for x in d) else 'dbt'
