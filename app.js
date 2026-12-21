@@ -45,6 +45,7 @@ function gcell(r,g){
  if(!(ADMIN&&DB&&DB.g99))return '<td class="st gx gx-w"><span class="nyl">เตรียมตรวจ</span></td>';
  const v=DB.g99[key(r)+'|'+g.no];
  if(!v)return '<td class="st gx gx-n"><span class="zzl">ไม่มียอด<br><small>(ไม่มีบัญชีใน AFS)</small></span></td>';
+ const rv=(DB.g99rev||{})[key(r)+'|'+g.no];if(rv){const C={'ผ่าน':'gx-p2','ผ่านมีข้อสังเกต':'gx-o','พบข้อบกพร่อง':'gx-d','อ่านไม่ได้':'gx-w2'}[rv[0]]||'gx-w';return `<td class="st gx ${C}" title="${esc((rv[1]?rv[1]+' · ':'')+(rv[2]?'ตัวเลขที่อ่านได้ '+rv[2]+' · ':'')+'ลายมือชื่อ: '+(rv[3]||'-')+' · '+rv[4])}"><b>${esc(rv[0])}</b><br><small>AI ตรวจเบื้องต้น</small></td>`}
  const [s,a,n]=v,f=x=>Number(x).toLocaleString('th-TH',{maximumFractionDigits:0});
  const M={no:['gx-n','ไม่มียอด','ไม่มียอดและไม่มีเอกสาร'],pass1:['gx-p','มียอด','เอกสารเปิดได้ · รอตรวจเนื้อหา'],diff:['gx-d','ยอดต่าง NGF','ต่าง '+f(a-n)+' บาท'],nolink:['gx-l','ไม่มีเอกสารแนบ','มียอดแต่ไม่แนบ'],badlink:['gx-l','ลิงก์เปิดไม่ได้','รอหน่วยแชร์สิทธิ์']}[s]||['gx-w',s,''];
  return `<td class="st gx ${M[0]}" title="${esc(M[2])}"><b>${M[1]}</b><br><small>${esc(M[2])}</small></td>`}
@@ -61,10 +62,10 @@ function cellSt(r,c){const OKS=['ถูกต้องครบถ้วน','�
  const d=doubtsFor(r,c);if(d.length)return d.every(x=>(ANS[x.id]||{}).a)?'ans':'dbt';const k=chkFor(r,c);return k?(k.r==='ผ่าน'||k.r==='ผ่านมีข้อสังเกต'?'ok':(k.r==='พบข้อบกพร่อง'||k.r==='รอสอบถามกองคลัง')?'dbt':''):''}
 function gCounts(g){if(!(ADMIN&&DB))return null;const o={};const add=(k,n=1)=>o[k]=(o[k]||0)+n;
  if(g.no<=6){const c=PRI[g.no-1];SH.rows.forEach(r=>add(cellSt(r,c)||'none'))}
- else if(DB.g99){let seen=0;Object.keys(DB.g99).forEach(k=>{if(k.endsWith('|'+g.no)){seen++;add(DB.g99[k][0])}});add('absent',SH.rows.length-seen)}
+ else if(DB.g99){let seen=0;Object.keys(DB.g99).forEach(k=>{if(k.endsWith('|'+g.no)){seen++;const rv=(DB.g99rev||{})[k];add(rv?'rv'+rv[0]:DB.g99[k][0])}});add('absent',SH.rows.length-seen)}
  else return null;return o}
 const GL6=[['no','ไม่มียอด/ไม่ต้องตรวจ','#2e7d4f'],['mk','เขตยืนยันถูกต้อง','#1E8449'],['ok','ตรวจแล้วไม่พบประเด็น','#1E8449'],['mf','เขตยืนยันมีประเด็น','#c0392b'],['dbt','ข้อสงสัยรอตอบ','#b9770e'],['ans','ตอบแล้วรอยืนยัน','#6c4bb8'],['none','ยังไม่ได้ตรวจ','#667']];
-const GL7=[['no','ไม่มียอด/ไม่ต้องตรวจ','#2e7d4f'],['pass1','มียอด รอตรวจเนื้อหา','#2874A6'],['diff','ยอดต่างจาก NGF','#c0392b'],['nolink','มียอดแต่ไม่มีเอกสาร','#b9770e'],['badlink','ลิงก์เปิดไม่ได้','#b9770e']];
+const GL7=[['no','ไม่มียอด/ไม่ต้องตรวจ','#2e7d4f'],['rvผ่าน','AI ตรวจ: ผ่าน','#1E8449'],['rvผ่านมีข้อสังเกต','AI ตรวจ: ผ่านมีข้อสังเกต','#2874A6'],['rvพบข้อบกพร่อง','AI ตรวจ: พบข้อบกพร่อง','#c0392b'],['rvอ่านไม่ได้','AI ตรวจ: อ่านไม่ได้ (ให้คนดู)','#b9770e'],['pass1','มียอด รอตรวจเนื้อหา','#2874A6'],['diff','ยอดต่างจาก NGF','#c0392b'],['nolink','มียอดแต่ไม่มีเอกสาร','#b9770e'],['badlink','ลิงก์เปิดไม่ได้','#b9770e']];
 function gChips(g){const o=gCounts(g);if(!o)return '';if(g.no>6){o.no=(o.no||0)+(o.absent||0);delete o.absent}
  const L=g.no<=6?GL6:GL7;const need=g.no<=6?null:SH.rows.length-(o.no||0);
  return `<div class="gcn">${need!==null?`<span class="gnd">ต้องตรวจสอบ <b>${need}</b> จาก ${SH.rows.length} หน่วย</span>`:''}${L.filter(x=>o[x[0]]).map(x=>`<span class="gc" style="color:${x[2]};border-color:${x[2]}66">${x[1]} <b>${o[x[0]]}</b></span>`).join('')}</div>`}
@@ -73,7 +74,7 @@ function render(){ganttSoon();
  const q=$('#fq').value.trim(),p=$('#fp').value,t=$('#ft').value,c=$('#fc').value,s=$('#fs').value;
  const cols=SH.cols.filter(a=>PRI.includes(a.code)&&SELG.has(PRI.indexOf(a.code)+1)),xg=GR.filter(g=>g.no>6&&SELG.has(g.no));
  SH.rows.forEach(r=>{let ok=0,fx=0,no=0,nn=0;PRI.forEach((c,i)=>{if(!SELG.has(i+1))return;nn++;const v=(MK[key(r)+'|'+c]||{}).s||r.v[c]||'';if(v==='ถูกต้องครบถ้วน'||v==='แก้ไขเรียบร้อยแล้ว')ok++;else if(v==='ไม่มีรายการบัญชี'||(!v&&(r.z||[]).includes(c)&&(zn(r,c)===0||autoNo(r,c))))no++;else if(v)fx++});
-  GR.filter(g=>g.no>6&&SELG.has(g.no)).forEach(g=>{nn++;if(ADMIN&&DB&&DB.g99){const x=DB.g99[key(r)+'|'+g.no],t=x?x[0]:'no';if(t==='no')no++;else if(t==='diff'||t==='nolink'||t==='badlink')fx++}});
+  GR.filter(g=>g.no>6&&SELG.has(g.no)).forEach(g=>{nn++;if(ADMIN&&DB&&DB.g99){const x=DB.g99[key(r)+'|'+g.no],t=x?x[0]:'no';const rv=(DB.g99rev||{})[key(r)+'|'+g.no];if(t==='no')no++;else if(rv){if(rv[0]==='ผ่าน'||rv[0]==='ผ่านมีข้อสังเกต')ok++;else fx++}else if(t==='diff'||t==='nolink'||t==='badlink')fx++}});
   r.ok=ok;r.fx=fx;r.no=no;r.todo=nn-ok-fx-no});
  const rows=SH.rows.filter(r=>(!q||(r.name+r.cc+r.disb).includes(q))&&(!p||r.prov===p)&&(!t||r.type===t)&&(!c||r.chk===c)&&(!s||(s==='done'&&r.ok>0)||(s==='fix'&&r.fx>0)||(s==='pub'&&cols.some(a=>pubFor(r,a.code).length))||(s==='dbt'&&cols.some(a=>doubtsFor(r,a.code).length))||(s==='dbtopen'&&cols.some(a=>doubtsFor(r,a.code).some(d=>!(ANS[d.id]||{}).a)))));
  const tot={u:rows.length,ok:rows.reduce((a,r)=>a+r.ok,0),fx:rows.reduce((a,r)=>a+r.fx,0),no:rows.reduce((a,r)=>a+r.no,0),todo:rows.reduce((a,r)=>a+r.todo,0)};
