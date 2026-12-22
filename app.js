@@ -46,7 +46,7 @@ let _GC=null;function gColOf(code){if(!_GC){_GC={};gCols(true).forEach(x=>_GC[x.
 const GOK=['ถูกต้องครบถ้วน','แก้ไขเรียบร้อยแล้ว'];
 function gMk(r,code){return MK[key(r)+'|'+code]||null}
 function gAccSt(r,c){const k=key(r)+'|'+c,m=gMk(r,c);if(m&&m.s)return m.s==='ไม่มีรายการบัญชี'?'no':GOK.includes(m.s)?'ok':'fx';
- if(!(ADMIN&&DB&&DB.g99acc))return 'todo';const x=DB.g99acc[k];if(!x)return 'no';const rv=(DB.g99rev||{})[k];if(x[0]==='no')return 'no';if(rv)return rv[0]==='ผ่าน'||rv[0]==='ผ่านมีข้อสังเกต'?'ok':'fx';return x[0]==='pass1'?'todo':'fx'}
+ if(!(ADMIN&&DB&&DB.g99acc))return 'todo';const x=DB.g99acc[k];if(!x)return 'no';const rv=(DB.g99rev||{})[k];if(x[0]==='no')return 'no';if(rv)return (rv[0]==='ผ่าน'||(rv[0]==='ผ่านมีข้อสังเกต'&&x[0]!=='diff'))?'ok':'fx';return x[0]==='pass1'?'todo':'fx'}
 function xgSel(r,s){return gCols().some(c=>{if(!DB)return false;const m=gMk(r,c.code);if(m&&m.s)return false;const rv=(DB.g99rev||{})[key(r)+'|'+c.code];if(!rv)return false;return s==='aibad'?rv[0]==='พบข้อบกพร่อง':s==='ailow'?rv[5]==='ต่ำ':(rv[5]!=='ต่ำ')})}
 function gcell(r,c){const kk=key(r),code=c.code,at=` data-k="${kk}" data-a="${code}" data-${ADMIN?'m':'cm'}="1"`,cmi=CM[kk+'|'+code]?CMIC:'';
  if(!(ADMIN&&DB&&DB.g99acc))return `<td class="st gx gx-w"${at}><span class="nyl">เตรียมตรวจ</span>${cmi}</td>`;
