@@ -9,6 +9,7 @@ G={};NM={}
 for g in W['g']:
     for c,n in g['accs']:G[c]=g['no'];NM[c]=n
 for c,n in W['fa']:G[c]=18;NM[c]=n
+for c,n in W.get('ex',[]):G[c]=19;NM[c]=n
 cells={}
 for f in sorted(glob.glob(os.path.join(src,'*.json'))):
     u=os.path.basename(f)[:-5];j=json.load(open(f,encoding='utf-8'));rows=j if isinstance(j,list) else list(j.values())

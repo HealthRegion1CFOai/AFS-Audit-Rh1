@@ -14,6 +14,10 @@ def probe(u):
         c=r.stdout.strip()[-3:]
         if c in('200','206','401','403','404'):return u,c
     return u,c or '000'
+import os
+old=json.load(open('out/g99_link_status.json')) if os.path.exists('out/g99_link_status.json') else {}
+U={u:k for u,k in U.items() if u not in old}  # ตรวจเฉพาะลิงก์ใหม่ ไม่ทับผลเดิม
 with ThreadPoolExecutor(10) as ex:res=dict(ex.map(probe,U))
+res={**old,**res}
 json.dump(res,open('out/g99_link_status.json','w'),ensure_ascii=False)
 import collections;print(len(U),collections.Counter(res.values()))
