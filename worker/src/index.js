@@ -45,6 +45,7 @@ export default {
       if (want && !want.length) return J({ boxes: {} });
       const S = JSON.parse(await env.KV.get('pub:' + k.slice(0, 10)) || '{}'), G = JSON.parse(await env.KV.get('pubg:' + k.slice(0, 10)) || '{}'), c = { ...G[k], ...S[k] }, boxes = {};   // pub: = หมวด 1–6 · pubg: = หมวด 7–19
       for (const t of want || Object.keys(c)) if (c[t]) boxes[t] = c[t];
+      if (g7 && boxes.ai && !(await staffConfirmed(env, k))) delete boxes.ai;   // ล็อก (เจ้าของงานสั่ง 28 ธ.ค.): ผล AI หมวด 7–19 ที่เจ้าหน้าที่ยังไม่ยืนยัน ไม่ออกหน้าสาธารณะ แม้ pubsel จะเปิด
       return J({ boxes });
     }
     // ===== ความคิดเห็นจากหน่วยบริการ (ส่งต่อท้ายได้หลายครั้ง · เห็นเนื้อหา/ชื่อ/เบอร์เฉพาะเจ้าหน้าที่ที่ใส่รหัสหลังบ้าน) =====
@@ -168,6 +169,13 @@ async function effSel(env, withG) {
   for (const k in idx) { const v = k in PS ? PS[k] : idx[k]; if (v && v.length) eff[k] = v; }
   for (const k in PS) if (!(k in idx) && (PS[k].length || !PRI.has(k.slice(11)))) eff[k] = PS[k];
   return { PS, idx, eff };
+}
+
+// ยืนยันแล้ว = เจ้าหน้าที่บันทึกผลรายช่อง (marks) หรือตอบช่องนั้นแบบได้ข้อยุติ ; "ให้ AI ดูใหม่ / ต้องถามหน่วยก่อน / หน่วยแก้แล้ว" ยังไม่นับ
+const FINAL = new Set(['ยืนยันว่าผิด – แจ้งหน่วย', 'ไม่ใช่ข้อผิด', 'เป็นกติกาทั่วไป']);
+async function staffConfirmed(env, k) {
+  if (JSON.parse(await env.KV.get('marks') || '{}')[k]) return true;
+  return FINAL.has(JSON.parse(await env.KV.get('answers') || '{}')['G' + k.replace('|', '_')]?.a);
 }
 
 // ตรวจรหัสหลังบ้านสำหรับ endpoint ที่อยู่ก่อนด่านล็อกอิน — ใช้ตัวนับ/ล็อกเดียวกับ /login (ห้ามเป็นช่องทางเดารหัสเลี่ยงการล็อก)
