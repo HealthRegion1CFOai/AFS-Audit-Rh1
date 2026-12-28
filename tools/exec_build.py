@@ -41,7 +41,8 @@ for c in PRI:
 types=collections.Counter(i['type'] for i in DB['items']);ans=sum(1 for i in DB['items'] if (AN.get(i['id']) or {}).get('a'))
 links=sum(len(v) for v in DB['links'].values());bad=sum(1 for v in DB['links'].values() for x in v if x.get('bad'))
 BASE=[[r['prov'],r['name'],key(r),c,st(r,c,True) or 'none'] for r in SH['rows'] for c in PRI]
-D={'base':BASE,'pending':pend,'asof':DB.get('subsAsof'),'marksAsof':datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(R,'out/fb/marks.json'))).strftime('%Y-%m-%d %H:%M'),
+json.dump(BASE,open(os.path.join(R,'out/g1base.json'),'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))   # อัปขึ้น KV g1base ; ห้ามฝังลงหน้าเว็บ
+D={'pending':pend,'asof':DB.get('subsAsof'),'marksAsof':datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(R,'out/fb/marks.json'))).strftime('%Y-%m-%d %H:%M'),
  'units':len(SH['rows']),'cells':len(SH['rows'])*6,'tot':tot,'byacc':[{'code':c,'name':names.get(c,''),**byacc[c]} for c in PRI],
  'byprov':[{'prov':p,**v} for p,v in byprov.items()],'doubts':len(DB['items']),'answered':ans,'types':types.most_common(8),
  'links':links,'badlinks':bad,'badunits':len({k.split('|')[0] for k,v in DB['links'].items() if any(x.get('bad') for x in v)})}

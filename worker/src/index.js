@@ -48,6 +48,7 @@ export default {
       if (g7 && boxes.ai && !(await staffConfirmed(env, k))) delete boxes.ai;   // ล็อก (เจ้าของงานสั่ง 28 ธ.ค.): ผล AI หมวด 7–19 ที่เจ้าหน้าที่ยังไม่ยืนยัน ไม่ออกหน้าสาธารณะ แม้ pubsel จะเปิด
       return J({ boxes });
     }
+    if (p === '/stat' && req.method === 'GET') return J(await execStat(env));   // ยอดรวมสำหรับหน้าผู้บริหาร — ไม่ส่งผลรายช่องที่ยังไม่ยืนยัน
     // ===== ความคิดเห็นจากหน่วยบริการ (ส่งต่อท้ายได้หลายครั้ง · เห็นเนื้อหา/ชื่อ/เบอร์เฉพาะเจ้าหน้าที่ที่ใส่รหัสหลังบ้าน) =====
     if (p === '/cmt' && req.method === 'POST') {
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
@@ -176,6 +177,22 @@ const FINAL = new Set(['ยืนยันว่าผิด – แจ้งห
 async function staffConfirmed(env, k) {
   if (JSON.parse(await env.KV.get('marks') || '{}')[k]) return true;
   return FINAL.has(JSON.parse(await env.KV.get('answers') || '{}')['G' + k.replace('|', '_')]?.a);
+}
+
+// หน้าผู้บริหาร: หมวด 1–6 นับจากสถานะตั้งต้นรายช่อง (KV g1base สร้างโดย tools/exec_build.py — อยู่หลัง Worker ไม่อยู่ในหน้าเว็บ) ทับด้วย marks
+// หมวด 7–19: ส่งเฉพาะช่องที่ยืนยันแล้ว + ยอดรวมของช่องในไฟล์ Excel (KV g7set = {h: ต้องให้คนตัดสิน, c: AI เห็นว่าผ่าน}) ไม่ส่งว่าช่องไหนอยู่กลุ่มใด
+async function execStat(env) {
+  const get = async (k, d) => JSON.parse(await env.KV.get(k) || d);
+  const M = await get('marks', '{}'), A = await get('answers', '{}'), base = await get('g1base', '[]'), set = await get('g7set', '{"h":[],"c":[]}');
+  const Z = () => ({ mk: 0, mf: 0, no: 0, ok: 0, ans: 0, dbt: 0, none: 0 }), tot = Z(), byacc = {}, byprov = {}, pending = [];
+  for (const [pv, nm, u, c, b] of base) {
+    const m = M[u + '|' + c]?.s, s = !m ? b : m === 'ไม่มีรายการบัญชี' ? 'no' : (m === 'ถูกต้องครบถ้วน' || m === 'แก้ไขเรียบร้อยแล้ว') ? 'mk' : 'mf';
+    (byacc[c] ||= Z())[s]++; (byprov[pv] ||= Z())[s]++; tot[s]++; if (s === 'none') pending.push([c, pv, nm]);
+  }
+  const done = new Set(Object.keys(M).filter(k => !PRI.has(k.slice(11))));
+  for (const id in A) { const x = /^G(\d{10})_(\d{10})$/.exec(id); if (x && !PRI.has(x[2]) && FINAL.has(A[id].a)) done.add(x[1] + '|' + x[2]); }
+  const n = a => a.filter(k => done.has(k)).length, at = Object.values(M).map(x => x.at).filter(Boolean).sort().pop() || '';
+  return { at, g1: base.length ? { tot, byacc, byprov, pending } : null, g7: { done: [...done], h: set.h.length, hd: n(set.h), c: set.c.length, cd: n(set.c) } };
 }
 
 // ตรวจรหัสหลังบ้านสำหรับ endpoint ที่อยู่ก่อนด่านล็อกอิน — ใช้ตัวนับ/ล็อกเดียวกับ /login (ห้ามเป็นช่องทางเดารหัสเลี่ยงการล็อก)
