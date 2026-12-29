@@ -2,5 +2,7 @@
   "name": "afs-audit-rh1",
   "main": "src/index.js",
   "compatibility_date": "2025-01-01",
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
   "kv_namespaces": [{ "binding": "KV", "id": "826e816bab1f4ef486eb4d52b115dbcf" }]
 }

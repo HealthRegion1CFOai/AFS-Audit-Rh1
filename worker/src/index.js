@@ -1,4 +1,6 @@
 // Worker หลังบ้าน AFS-Audit-Rh1 — ล็อกอิน + ข้อสงสัย + คำตอบ
+// ผลยืนยัน (marks) และคำตอบ (answers) เก็บรายรายการใน Durable Object `Store` ; KV คีย์ marks/answers เป็นสำเนาให้สคริปต์อ่าน (ช้ากว่าจริงไม่เกิน ~3 นาที ห้ามเขียนตรง)
+import { DurableObject } from 'cloudflare:workers';
 // Secrets: HASH (hex PBKDF2-SHA256), SALT (hex)  ·  KV: doubts, answers, sess:<token>, rl:<ip>
 const ORIGIN = 'https://healthregion1cfoai.github.io';
 const ITER = 100000;               // เพดานของ Workers WebCrypto
@@ -21,19 +23,84 @@ async function auth(req, env) {
 async function logc(env, ...es) { if (!es.length) return; try { const L = JSON.parse(await env.KV.get('changelog') || '[]'); for (const e of es) L.push({ ...e, t: new Date().toISOString() }); await env.KV.put('changelog', JSON.stringify(L.slice(-1500))); } catch {} }
 async function count(env, key, ttl) { const n = parseInt(await env.KV.get(key) || '0'); return n; }
 async function bump(env, key, ttl) { const n = parseInt(await env.KV.get(key) || '0') + 1; await env.KV.put(key, String(n), { expirationTtl: ttl }); return n; }
+const MIRROR_MS = 180000;                                  // เขียนสำเนาลง KV ไม่ถี่กว่านี้ (โควตาเขียน KV ฟรี 1,000/วัน)
+const store = env => env.STORE.get(env.STORE.idFromName('main'));
+
+// ตัวเก็บกลางตัวเดียว ทำงานทีละคำสั่ง -> บันทึกพร้อมกันไม่ทับกัน ; ช่องเดียวกันต้องส่ง base = เวลา (at) ของข้อมูลที่ผู้บันทึกเห็น
+export class Store extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS rec(kind TEXT, id TEXT, val TEXT, PRIMARY KEY(kind,id))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS log(n INTEGER PRIMARY KEY AUTOINCREMENT, e TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)');
+    ctx.blockConcurrencyWhile(() => this.init());
+  }
+  meta(k) { return this.sql.exec('SELECT v FROM meta WHERE k=?', k).toArray()[0]?.v; }
+  setMeta(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta VALUES(?,?)', k, String(v)); }
+  async init() {
+    if (!this.meta('migrated')) {                          // ย้ายครั้งเดียวจาก KV ; อ่านไม่ได้ = ล้มทั้งก้อน ไม่เริ่มด้วยข้อมูลว่าง
+      const m = await this.env.KV.get('marks'), a = await this.env.KV.get('answers');
+      if (m === null || a === null) throw new Error('ไม่พบ marks/answers ใน KV');
+      const M = JSON.parse(m), A = JSON.parse(a);
+      this.ctx.storage.transactionSync(() => {
+        for (const k in M) this.sql.exec('INSERT OR REPLACE INTO rec VALUES(?,?,?)', 'mark', k, JSON.stringify(M[k]));
+        for (const k in A) this.sql.exec('INSERT OR REPLACE INTO rec VALUES(?,?,?)', 'answer', k, JSON.stringify(A[k]));
+        this.setMeta('migrated', JSON.stringify({ at: new Date().toISOString(), marks: Object.keys(M).length, answers: Object.keys(A).length }));
+      });
+      this.load();                                          // ให้เทียบก่อน-หลังย้ายได้ครบทุกรายการ: สิ่งที่อ่านได้จากที่เก็บใหม่ ; marks/answers ใน KV ยังไม่ถูกแตะ
+      await this.env.KV.put('marks_do_check', JSON.stringify(this.data.mark));
+      await this.env.KV.put('answers_do_check', JSON.stringify(this.data.answer));
+      return;
+    }
+    this.load();
+  }
+  load() {
+    this.data = { mark: {}, answer: {} };
+    for (const r of this.sql.exec('SELECT kind, id, val FROM rec WHERE val IS NOT NULL')) this.data[r.kind][r.id] = JSON.parse(r.val);
+  }
+  dump() { return { marks: JSON.stringify(this.data.mark), answers: JSON.stringify(this.data.answer) }; }
+  cell(k) { return { m: this.data.mark[k] || null, a: this.data.answer['G' + k.replace('|', '_')] || null }; }
+  logs() { return this.sql.exec('SELECT e FROM log ORDER BY n DESC LIMIT 1500').toArray().reverse().map(r => JSON.parse(r.e)); }
+  // val = null คือยกเลิก ; base ไม่ตรงกับของปัจจุบัน -> ไม่บันทึก คืน current
+  async save(kind, id, val, base, log) {
+    const cur = this.data[kind][id], curAt = cur?.at || '';
+    if (base !== curAt) return { ok: false, current: cur || null };
+    let at = new Date().toISOString(); if (at <= curAt) at = new Date(Date.parse(curAt) + 1).toISOString();
+    const rec = val && { ...val, at };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT OR REPLACE INTO rec VALUES(?,?,?)', kind, id, rec ? JSON.stringify(rec) : null);
+      this.sql.exec('INSERT INTO log(e) VALUES(?)', JSON.stringify({ ...log, from: (kind === 'mark' ? cur?.s : cur?.a) || '', t: at }));
+      this.setMeta('dirty', 1);
+    });
+    if (rec) this.data[kind][id] = rec; else delete this.data[kind][id];
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Math.max(Date.now(), +(this.meta('mirrored') || 0) + MIRROR_MS));
+    return { ok: true, at: rec ? at : null };
+  }
+  async alarm() {
+    if (this.meta('dirty') !== '1') return;
+    this.setMeta('dirty', 0); this.setMeta('mirrored', Date.now());
+    try { const d = this.dump(); await this.env.KV.put('marks', d.marks); await this.env.KV.put('answers', d.answers); }
+    catch (e) { this.setMeta('dirty', 1); await this.ctx.storage.setAlarm(Date.now() + 600000); }
+  }
+}
+const dump = async env => { const d = await store(env).dump(); return { M: JSON.parse(d.marks), A: JSON.parse(d.answers) }; };
+const conflict = cur => J({ error: cur ? 'ช่องนี้มีผู้บันทึกไปก่อนแล้ว จึงไม่ได้บันทึกทับ' : 'รายการนี้ถูกยกเลิกไปแล้ว จึงไม่ได้บันทึก', current: cur }, 409);
+const STALE = 'หน้าเว็บเป็นรุ่นเก่า กรุณาโหลดหน้าใหม่ (Ctrl+F5) แล้วบันทึกอีกครั้ง';
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), p = u.pathname;
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' } });
     if (p === '/public' && req.method === 'GET') {            // ผลแจ้งหน่วย (ทุกหน่วยเห็น) — เฉพาะที่เจ้าหน้าที่ยืนยัน+เขียนข้อความแจ้งแล้ว
-      const A = JSON.parse(await env.KV.get('answers') || '{}'), D = JSON.parse(await env.KV.get('doubts_idx') || '{"items":[]}');   // ดัชนีเล็ก (ไม่มีรูป) — กัน CPU เกินบนแผนฟรี
+      const { M, A } = await dump(env), D = JSON.parse(await env.KV.get('doubts_idx') || '{"items":[]}');   // ดัชนีเล็ก (ไม่มีรูป) — กัน CPU เกินบนแผนฟรี
       const items = D.items.filter(x => A[x.id] && A[x.id].a && !['', '-', '–'].includes((A[x.id].pub || '').trim()))     // ทุกคำตอบที่เลือก ถ้ามีข้อความแจ้งหน่วย (ผู้ใช้สั่ง 20 ธ.ค.)
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, ans: A[x.id].a, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       for (const id in A) {        // หมวด 7–19: คำตอบผูกกับช่องโดยตรง (รหัส G<หน่วย>_<บัญชี>) เงื่อนไขเดียวกัน = ต้องเลือกคำตอบและมีข้อความแจ้งหน่วย
         const m = /^G(\d{10})_(\d{10})$/.exec(id); if (!m || !A[id].a || ['', '-', '–'].includes((A[id].pub || '').trim())) continue;
         items.push({ id, code: m[1], acc: m[2], ans: A[id].a, text: A[id].pub, due: A[id].due || '', status: A[id].st || 'แจ้งแล้ว', at: A[id].at });
       }
-      const M = JSON.parse(await env.KV.get('marks') || '{}'), marks = {};
+      const marks = {};
       for (const k in M) marks[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' };        // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน) — เจ้าของงานสั่งเปิดหมายเหตุ 20 ธ.ค.
       const cm = JSON.parse(await env.KV.get('cmidx') || '{}');      // ดัชนีไอคอนความคิดเห็น: {k: เวลาล่าสุด} (ไม่มีเนื้อหา/ชื่อ/เบอร์)
       return J({ items, marks, pubsel: (await effSel(env)).eff, cm });
@@ -112,20 +179,19 @@ export default {
     if (!s) return J({ error: 'unauthorized' }, 401);
     if (p === '/imgstore' && req.method === 'GET') return new Response(await env.KV.get('imgstore') || '{}', { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
     if (p === '/doubts' && req.method === 'GET') return new Response(await env.KV.get('doubts_main') || await env.KV.get('doubts'), { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
-    if (p === '/answers' && req.method === 'GET') return J(JSON.parse(await env.KV.get('answers') || '{}'));
+    if (p === '/answers' && req.method === 'GET') return J((await dump(env)).A);
     if (p === '/answer' && req.method === 'POST') {
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
       const id = String(b.id || ''); if (!/^(T\d{3}|G\d{10}_\d{10})$/.test(id)) return J({ error: 'id' }, 400);
-      const A = JSON.parse(await env.KV.get('answers') || '{}');
+      if (typeof b.base !== 'string') return J({ error: STALE }, 409);
       const cl = (v, n) => String(v ?? '').slice(0, n);
-      const prev = A[id] || {};
-      A[id] = { a: cl(b.a, 60), n: cl(b.n, 2000), pub: cl(b.pub, 1500), due: cl(b.due, 40), st: cl(b.st, 40), by: cl(b.by, 60), at: new Date().toISOString() };
-      await env.KV.put('answers', JSON.stringify(A));
-      await logc(env, { y: 'answer', id, from: prev.a || '', to: A[id].a, st: A[id].st, by: A[id].by });
-      return J({ ok: true, at: A[id].at });
+      const val = { a: cl(b.a, 60), n: cl(b.n, 2000), pub: cl(b.pub, 1500), due: cl(b.due, 40), st: cl(b.st, 40), by: cl(b.by, 60) };
+      const r = await store(env).save('answer', id, val, b.base, { y: 'answer', id, to: val.a, st: val.st, by: val.by });
+      return r.ok ? J({ ok: true, at: r.at }) : conflict(r.current);
     }
-    if (p === '/changelog' && req.method === 'GET') return J(JSON.parse(await env.KV.get('changelog') || '[]'));
-    if (p === '/marks' && req.method === 'GET') return J(JSON.parse(await env.KV.get('marks') || '{}'));
+    if (p === '/changelog' && req.method === 'GET') return J([...JSON.parse(await env.KV.get('changelog') || '[]'), ...await store(env).logs()].sort((x, y) => String(x.t).localeCompare(String(y.t))).slice(-1500));
+    if (p === '/marks' && req.method === 'GET') return J((await dump(env)).M);
+    if (p === '/g7set' && req.method === 'GET') return J(JSON.parse(await env.KV.get('g7set') || '{"h":[],"c":[]}'));   // รายช่องในไฟล์ Excel 404 — ต้องล็อกอินเท่านั้น
     if (p === '/pubsel' && req.method === 'GET') return J((await effSel(env)).eff);
     if (p === '/pubsel' && req.method === 'POST') {            // เจ้าหน้าที่เขตเลือกกล่องที่แสดงในหน้าสาธารณะ: {set:{ "code|acc": ["subs","recon","age"] }} ([] = ปิด)
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
@@ -145,12 +211,10 @@ export default {
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
       const k = String(b.k || ''); if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
       const st = String(b.s || ''); if (st && !['ถูกต้องครบถ้วน','แนบเอกสารไม่ครบถ้วน','ไม่แนบเอกสาร','เอกสารไม่มีลายเซ็นผู้จัดทำ/ผู้รับรอง','ไม่แนบแบบสรุป (สสจ.)','ไม่แนบแบบสรุปรายละเอียดประกอบรายงานการเงิน','กรอกจำนวนเงินไม่ถูกต้อง','ไม่มีรายการบัญชี','อื่น ๆ','แก้ไขเรียบร้อยแล้ว'].includes(st)) return J({ error: 'status' }, 400);
-      const M = JSON.parse(await env.KV.get('marks') || '{}'), cl = (v, n) => String(v ?? '').slice(0, n);
-      const pm = M[k] || {};
-      if (!st) delete M[k]; else M[k] = { s: st, n: cl(b.n, 500), by: cl(b.by, 60), at: new Date().toISOString() };
-      await env.KV.put('marks', JSON.stringify(M));
-      await logc(env, { y: 'mark', k, from: pm.s || '', to: st, by: cl(b.by, 60) });
-      return J({ ok: true, at: M[k] ? M[k].at : null });
+      if (typeof b.base !== 'string') return J({ error: STALE }, 409);
+      const cl = (v, n) => String(v ?? '').slice(0, n);
+      const r = await store(env).save('mark', k, st ? { s: st, n: cl(b.n, 500), by: cl(b.by, 60) } : null, b.base, { y: 'mark', k, to: st, by: cl(b.by, 60) });
+      return r.ok ? J({ ok: true, at: r.at }) : conflict(r.current);
     }
     if (p.startsWith('/file/') && req.method === 'GET') {      // เปิดเอกสารที่อัปไว้ (ต้องล็อกอินเท่านั้น)
       const k = p.slice(6); if (!/^[0-9a-f]{16}$/.test(k)) return J({ error: 'bad' }, 400);
@@ -175,15 +239,15 @@ async function effSel(env, withG) {
 // ยืนยันแล้ว = เจ้าหน้าที่บันทึกผลรายช่อง (marks) หรือตอบช่องนั้นแบบได้ข้อยุติ ; "ให้ AI ดูใหม่ / ต้องถามหน่วยก่อน / หน่วยแก้แล้ว" ยังไม่นับ
 const FINAL = new Set(['ยืนยันว่าผิด – แจ้งหน่วย', 'ไม่ใช่ข้อผิด', 'เป็นกติกาทั่วไป']);
 async function staffConfirmed(env, k) {
-  if (JSON.parse(await env.KV.get('marks') || '{}')[k]) return true;
-  return FINAL.has(JSON.parse(await env.KV.get('answers') || '{}')['G' + k.replace('|', '_')]?.a);
+  const { m, a } = await store(env).cell(k);
+  return !!m || FINAL.has(a?.a);
 }
 
 // หน้าผู้บริหาร: หมวด 1–6 นับจากสถานะตั้งต้นรายช่อง (KV g1base สร้างโดย tools/exec_build.py — อยู่หลัง Worker ไม่อยู่ในหน้าเว็บ) ทับด้วย marks
 // หมวด 7–19: ส่งเฉพาะช่องที่ยืนยันแล้ว + ยอดรวมของช่องในไฟล์ Excel (KV g7set = {h: ต้องให้คนตัดสิน, c: AI เห็นว่าผ่าน}) ไม่ส่งว่าช่องไหนอยู่กลุ่มใด
 async function execStat(env) {
   const get = async (k, d) => JSON.parse(await env.KV.get(k) || d);
-  const M = await get('marks', '{}'), A = await get('answers', '{}'), base = await get('g1base', '[]'), set = await get('g7set', '{"h":[],"c":[]}');
+  const { M, A } = await dump(env), base = await get('g1base', '[]'), set = await get('g7set', '{"h":[],"c":[]}');
   const Z = () => ({ mk: 0, mf: 0, no: 0, ok: 0, ans: 0, dbt: 0, none: 0 }), tot = Z(), byacc = {}, byprov = {}, pending = [];
   for (const [pv, nm, u, c, b] of base) {
     const m = M[u + '|' + c]?.s, s = !m ? b : m === 'ไม่มีรายการบัญชี' ? 'no' : (m === 'ถูกต้องครบถ้วน' || m === 'แก้ไขเรียบร้อยแล้ว') ? 'mk' : 'mf';
