@@ -26,6 +26,7 @@ async function bump(env, key, ttl) { const n = parseInt(await env.KV.get(key) ||
 const MIRROR_MS = 180000;                                  // เขียนสำเนาลง KV ไม่ถี่กว่านี้ (โควตาเขียน KV ฟรี 1,000/วัน)
 const store = env => env.STORE.get(env.STORE.idFromName('main'));
 const BULK_ID = 'bulk_20261229';     // ผลยืนยันเป็นชุด 29 ธ.ค. 2569 (tools/bulk_confirm.py ใส่ใน KV) นำเข้าครั้งเดียว เก็บแยกตาราง bulk : ย้อนกลับ = ใช้ Worker รุ่นก่อน
+const BULK2_ID = 'bulk_20261229b';   // ชุดแก้ไขบ่าย 29 ธ.ค. ตามชีตจริง : เก็บตาราง bulk2 แยก เพื่อให้ Worker รุ่นก่อนไม่เห็น (ย้อนกลับได้)
 const FINAL = new Set(['ยืนยันว่าผิด – แจ้งหน่วย', 'ไม่ใช่ข้อผิด', 'เป็นกติกาทั่วไป']);
 
 // ตัวเก็บกลางตัวเดียว ทำงานทีละคำสั่ง -> บันทึกพร้อมกันไม่ทับกัน ; ช่องเดียวกันต้องส่ง base = เวลา (at) ของข้อมูลที่ผู้บันทึกเห็น
@@ -37,7 +38,8 @@ export class Store extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS log(n INTEGER PRIMARY KEY AUTOINCREMENT, e TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS bulk(id TEXT PRIMARY KEY, val TEXT)');
-    ctx.blockConcurrencyWhile(async () => { await this.init(); await this.importBulk(); });
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bulk2(id TEXT PRIMARY KEY, val TEXT)');
+    ctx.blockConcurrencyWhile(async () => { await this.init(); await this.importBulk(BULK_ID, 'bulk'); await this.importBulk(BULK2_ID, 'bulk2'); });
   }
   meta(k) { return this.sql.exec('SELECT v FROM meta WHERE k=?', k).toArray()[0]?.v; }
   setMeta(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta VALUES(?,?)', k, String(v)); }
@@ -60,23 +62,24 @@ export class Store extends DurableObject {
   }
   load() {                                                  // ชุดยืนยันก่อน แล้วทับด้วยรายการรายช่อง (val ว่าง = ยกเลิกแล้ว)
     this.data = { mark: {}, answer: {} };
-    for (const r of this.sql.exec('SELECT val FROM bulk')) { const b = JSON.parse(r.val); for (const x of b.sets) for (const k of x.keys) this.data.mark[k] = { s: x.s, n: x.n, by: b.by, at: b.at }; }
+    for (const t of ['bulk', 'bulk2']) for (const r of this.sql.exec('SELECT val FROM ' + t)) { const b = JSON.parse(r.val); for (const x of b.sets) for (const k of x.keys) this.data.mark[k] = { s: x.s, n: x.n, by: b.by, at: b.at }; }
     for (const r of this.sql.exec('SELECT kind, id, val FROM rec')) { if (r.val === null) delete this.data[r.kind][r.id]; else this.data[r.kind][r.id] = JSON.parse(r.val); }
     this.cache = {};
   }
   // นำเข้าครั้งเดียว : ข้ามช่องที่เคยมีการบันทึกรายช่อง (รวมที่ยกเลิก) หรือมีคำตอบข้อยุติ — ทำในคำสั่งเดียว จึงไม่ชนกับการบันทึกของเจ้าหน้าที่
-  async importBulk() {
-    if (this.meta(BULK_ID)) return;
-    const raw = await this.env.KV.get(BULK_ID); if (!raw) return;
+  // ชุดที่ระบุ from = แก้ได้เฉพาะช่องที่สถานะปัจจุบันตรงกับ from (ไม่ระบุ = เฉพาะช่องที่ยังไม่ยืนยัน)
+  async importBulk(id, table) {
+    if (this.meta(id)) return;
+    const raw = await this.env.KV.get(id); if (!raw) return;
     const B = JSON.parse(raw), at = new Date().toISOString(), taken = new Set();
     for (const r of this.sql.exec("SELECT id FROM rec WHERE kind='mark'")) taken.add(r.id);
-    for (const id in this.data.answer) if (/^G\d{10}_\d{10}$/.test(id) && FINAL.has(this.data.answer[id].a)) taken.add(id.slice(1).replace('_', '|'));
-    const sets = B.sets.map(x => ({ s: x.s, n: x.n, keys: x.keys.filter(k => !taken.has(k) && !this.data.mark[k]) }));
+    for (const a in this.data.answer) if (/^G\d{10}_\d{10}$/.test(a) && FINAL.has(this.data.answer[a].a)) taken.add(a.slice(1).replace('_', '|'));
+    const sets = B.sets.map(x => ({ s: x.s, n: x.n, keys: x.keys.filter(k => !taken.has(k) && (this.data.mark[k]?.s || '') === (x.from || '')) }));
     const n = sets.map(x => x.keys.length);
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('INSERT OR REPLACE INTO bulk VALUES(?,?)', BULK_ID, JSON.stringify({ by: B.by, at, sets }));
-      this.sql.exec('INSERT INTO log(e) VALUES(?)', JSON.stringify({ y: 'mark_bulk', id: BULK_ID, n, skipped: B.sets.reduce((a, x) => a + x.keys.length, 0) - n.reduce((a, b) => a + b, 0), by: B.by, t: at }));
-      this.setMeta(BULK_ID, at); this.setMeta('dirty', 1);
+      this.sql.exec('INSERT OR REPLACE INTO ' + table + ' VALUES(?,?)', id, JSON.stringify({ by: B.by, at, sets }));
+      this.sql.exec('INSERT INTO log(e) VALUES(?)', JSON.stringify({ y: 'mark_bulk', id, n, skipped: B.sets.reduce((a, x) => a + x.keys.length, 0) - n.reduce((a, b) => a + b, 0), by: B.by, t: at }));
+      this.setMeta(id, at); this.setMeta('dirty', 1);
     });
     this.load();
     await this.ctx.storage.setAlarm(Date.now() + 5000);
