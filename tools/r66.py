@@ -13,7 +13,7 @@ from folder_fetch import get_file, parse_id
 sys.stdout.reconfigure(encoding='utf-8')
 W = os.path.abspath(sys.argv[1])
 CMD, A = sys.argv[2], sys.argv[3]
-CELLS = {c['a']: c for c in json.load(open('out/bulk1229g/cells66.json', encoding='utf-8'))}
+CELLS = {c['a']: c for c in json.load(open(os.environ.get('R66_CELLS', 'out/bulk1229g/cells66.json'), encoding='utf-8'))}
 C = CELLS[A]
 IMG = os.path.join(W, 'img', A)
 
