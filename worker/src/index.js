@@ -25,6 +25,8 @@ async function count(env, key, ttl) { const n = parseInt(await env.KV.get(key) |
 async function bump(env, key, ttl) { const n = parseInt(await env.KV.get(key) || '0') + 1; await env.KV.put(key, String(n), { expirationTtl: ttl }); return n; }
 const MIRROR_MS = 180000;                                  // เขียนสำเนาลง KV ไม่ถี่กว่านี้ (โควตาเขียน KV ฟรี 1,000/วัน)
 const store = env => env.STORE.get(env.STORE.idFromName('main'));
+const BULK_ID = 'bulk_20261229';     // ผลยืนยันเป็นชุด 29 ธ.ค. 2569 (tools/bulk_confirm.py ใส่ใน KV) นำเข้าครั้งเดียว เก็บแยกตาราง bulk : ย้อนกลับ = ใช้ Worker รุ่นก่อน
+const FINAL = new Set(['ยืนยันว่าผิด – แจ้งหน่วย', 'ไม่ใช่ข้อผิด', 'เป็นกติกาทั่วไป']);
 
 // ตัวเก็บกลางตัวเดียว ทำงานทีละคำสั่ง -> บันทึกพร้อมกันไม่ทับกัน ; ช่องเดียวกันต้องส่ง base = เวลา (at) ของข้อมูลที่ผู้บันทึกเห็น
 export class Store extends DurableObject {
@@ -34,7 +36,8 @@ export class Store extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS rec(kind TEXT, id TEXT, val TEXT, PRIMARY KEY(kind,id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS log(n INTEGER PRIMARY KEY AUTOINCREMENT, e TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)');
-    ctx.blockConcurrencyWhile(() => this.init());
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bulk(id TEXT PRIMARY KEY, val TEXT)');
+    ctx.blockConcurrencyWhile(async () => { await this.init(); await this.importBulk(); });
   }
   meta(k) { return this.sql.exec('SELECT v FROM meta WHERE k=?', k).toArray()[0]?.v; }
   setMeta(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta VALUES(?,?)', k, String(v)); }
@@ -55,11 +58,43 @@ export class Store extends DurableObject {
     }
     this.load();
   }
-  load() {
+  load() {                                                  // ชุดยืนยันก่อน แล้วทับด้วยรายการรายช่อง (val ว่าง = ยกเลิกแล้ว)
     this.data = { mark: {}, answer: {} };
-    for (const r of this.sql.exec('SELECT kind, id, val FROM rec WHERE val IS NOT NULL')) this.data[r.kind][r.id] = JSON.parse(r.val);
+    for (const r of this.sql.exec('SELECT val FROM bulk')) { const b = JSON.parse(r.val); for (const x of b.sets) for (const k of x.keys) this.data.mark[k] = { s: x.s, n: x.n, by: b.by, at: b.at }; }
+    for (const r of this.sql.exec('SELECT kind, id, val FROM rec')) { if (r.val === null) delete this.data[r.kind][r.id]; else this.data[r.kind][r.id] = JSON.parse(r.val); }
+    this.cache = {};
   }
-  dump() { return { marks: JSON.stringify(this.data.mark), answers: JSON.stringify(this.data.answer) }; }
+  // นำเข้าครั้งเดียว : ข้ามช่องที่เคยมีการบันทึกรายช่อง (รวมที่ยกเลิก) หรือมีคำตอบข้อยุติ — ทำในคำสั่งเดียว จึงไม่ชนกับการบันทึกของเจ้าหน้าที่
+  async importBulk() {
+    if (this.meta(BULK_ID)) return;
+    const raw = await this.env.KV.get(BULK_ID); if (!raw) return;
+    const B = JSON.parse(raw), at = new Date().toISOString(), taken = new Set();
+    for (const r of this.sql.exec("SELECT id FROM rec WHERE kind='mark'")) taken.add(r.id);
+    for (const id in this.data.answer) if (/^G\d{10}_\d{10}$/.test(id) && FINAL.has(this.data.answer[id].a)) taken.add(id.slice(1).replace('_', '|'));
+    const sets = B.sets.map(x => ({ s: x.s, n: x.n, keys: x.keys.filter(k => !taken.has(k) && !this.data.mark[k]) }));
+    const n = sets.map(x => x.keys.length);
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT OR REPLACE INTO bulk VALUES(?,?)', BULK_ID, JSON.stringify({ by: B.by, at, sets }));
+      this.sql.exec('INSERT INTO log(e) VALUES(?)', JSON.stringify({ y: 'mark_bulk', id: BULK_ID, n, skipped: B.sets.reduce((a, x) => a + x.keys.length, 0) - n.reduce((a, b) => a + b, 0), by: B.by, t: at }));
+      this.setMeta(BULK_ID, at); this.setMeta('dirty', 1);
+    });
+    this.load();
+    await this.ctx.storage.setAlarm(Date.now() + 5000);
+  }
+  str(kind) { return this.cache[kind] ||= JSON.stringify(this.data[kind]); }
+  dump() { return { marks: this.str('mark'), answers: this.str('answer') }; }
+  answers() { return this.str('answer'); }
+  // ข้อมูลก้อนใหญ่ประกอบที่นี่แล้วส่งเป็นสตรีม : Worker แผนฟรีมีเวลา CPU 10 มิลลิวินาที/คำขอ จึงห้ามแปลงผลยืนยันทั้งก้อนใน Worker
+  async fetch(req) {
+    const p = new URL(req.url).pathname;
+    if (p === '/marks') return new Response(this.str('mark'));
+    const b = await req.json();
+    if (p === '/public') {
+      if (!this.cache.pub) { const m = {}, M = this.data.mark; for (const k in M) m[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' }; this.cache.pub = JSON.stringify(m); }   // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน)
+      return new Response('{"items":' + JSON.stringify(b.items) + ',"marks":' + this.cache.pub + ',"pubsel":' + JSON.stringify(b.pubsel) + ',"cm":' + b.cm + '}');
+    }
+    return new Response(JSON.stringify(execStat(this.data.mark, this.data.answer, JSON.parse(b.base), JSON.parse(b.set))));
+  }
   cell(k) { return { m: this.data.mark[k] || null, a: this.data.answer['G' + k.replace('|', '_')] || null }; }
   logs() { return this.sql.exec('SELECT e FROM log ORDER BY n DESC LIMIT 1500').toArray().reverse().map(r => JSON.parse(r.e)); }
   // val = null คือยกเลิก ; base ไม่ตรงกับของปัจจุบัน -> ไม่บันทึก คืน current
@@ -74,6 +109,7 @@ export class Store extends DurableObject {
       this.setMeta('dirty', 1);
     });
     if (rec) this.data[kind][id] = rec; else delete this.data[kind][id];
+    this.cache = {};
     if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Math.max(Date.now(), +(this.meta('mirrored') || 0) + MIRROR_MS));
     return { ok: true, at: rec ? at : null };
   }
@@ -84,7 +120,8 @@ export class Store extends DurableObject {
     catch (e) { this.setMeta('dirty', 1); await this.ctx.storage.setAlarm(Date.now() + 600000); }
   }
 }
-const dump = async env => { const d = await store(env).dump(); return { M: JSON.parse(d.marks), A: JSON.parse(d.answers) }; };
+const raw = body => new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
+const fromStore = async (env, path, body) => raw((await store(env).fetch('https://store' + path, body && { method: 'POST', body: JSON.stringify(body) })).body);
 const conflict = cur => J({ error: cur ? 'ช่องนี้มีผู้บันทึกไปก่อนแล้ว จึงไม่ได้บันทึกทับ' : 'รายการนี้ถูกยกเลิกไปแล้ว จึงไม่ได้บันทึก', current: cur }, 409);
 const STALE = 'หน้าเว็บเป็นรุ่นเก่า กรุณาโหลดหน้าใหม่ (Ctrl+F5) แล้วบันทึกอีกครั้ง';
 
@@ -93,17 +130,14 @@ export default {
     const u = new URL(req.url), p = u.pathname;
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' } });
     if (p === '/public' && req.method === 'GET') {            // ผลแจ้งหน่วย (ทุกหน่วยเห็น) — เฉพาะที่เจ้าหน้าที่ยืนยัน+เขียนข้อความแจ้งแล้ว
-      const { M, A } = await dump(env), D = JSON.parse(await env.KV.get('doubts_idx') || '{"items":[]}');   // ดัชนีเล็ก (ไม่มีรูป) — กัน CPU เกินบนแผนฟรี
+      const A = JSON.parse(await store(env).answers()), D = JSON.parse(await env.KV.get('doubts_idx') || '{"items":[]}');   // ดัชนีเล็ก (ไม่มีรูป) — กัน CPU เกินบนแผนฟรี
       const items = D.items.filter(x => A[x.id] && A[x.id].a && !['', '-', '–'].includes((A[x.id].pub || '').trim()))     // ทุกคำตอบที่เลือก ถ้ามีข้อความแจ้งหน่วย (ผู้ใช้สั่ง 20 ธ.ค.)
         .map(x => ({ id: x.id, code: x.code, acc: x.acc, unit: x.unit, prov: x.prov, accName: x.accName, ans: A[x.id].a, text: A[x.id].pub, due: A[x.id].due || '', status: A[x.id].st || 'แจ้งแล้ว', at: A[x.id].at }));
       for (const id in A) {        // หมวด 7–19: คำตอบผูกกับช่องโดยตรง (รหัส G<หน่วย>_<บัญชี>) เงื่อนไขเดียวกัน = ต้องเลือกคำตอบและมีข้อความแจ้งหน่วย
         const m = /^G(\d{10})_(\d{10})$/.exec(id); if (!m || !A[id].a || ['', '-', '–'].includes((A[id].pub || '').trim())) continue;
         items.push({ id, code: m[1], acc: m[2], ans: A[id].a, text: A[id].pub, due: A[id].due || '', status: A[id].st || 'แจ้งแล้ว', at: A[id].at });
       }
-      const marks = {};
-      for (const k in M) marks[k] = { s: M[k].s, at: M[k].at, n: M[k].n || '' };        // สาธารณะเห็นสถานะ+เวลา+หมายเหตุ (ไม่เห็นชื่อผู้ยืนยัน) — เจ้าของงานสั่งเปิดหมายเหตุ 20 ธ.ค.
-      const cm = JSON.parse(await env.KV.get('cmidx') || '{}');      // ดัชนีไอคอนความคิดเห็น: {k: เวลาล่าสุด} (ไม่มีเนื้อหา/ชื่อ/เบอร์)
-      return J({ items, marks, pubsel: (await effSel(env)).eff, cm });
+      return fromStore(env, '/public', { items, pubsel: (await effSel(env)).eff, cm: await env.KV.get('cmidx') || '{}' });      // cm = ดัชนีไอคอนความคิดเห็น {k: เวลาล่าสุด} (ไม่มีเนื้อหา/ชื่อ/เบอร์)
     }
     if (p === '/pubcell' && req.method === 'GET') {            // กล่องที่เจ้าหน้าที่เขตเลือกให้หน่วยดูอย่างเดียว (สำเนาตัดลิงก์/พาธแล้ว) — ส่งเฉพาะกล่องที่ได้รับเลือก
       const k = u.searchParams.get('k') || ''; if (!/^\d{10}\|\d{10}$/.test(k)) return J({ error: 'key' }, 400);
@@ -115,7 +149,7 @@ export default {
       if (g7 && boxes.ai && !(await staffConfirmed(env, k))) delete boxes.ai;   // ล็อก (เจ้าของงานสั่ง 28 ธ.ค.): ผล AI หมวด 7–19 ที่เจ้าหน้าที่ยังไม่ยืนยัน ไม่ออกหน้าสาธารณะ แม้ pubsel จะเปิด
       return J({ boxes });
     }
-    if (p === '/stat' && req.method === 'GET') return J(await execStat(env));   // ยอดรวมสำหรับหน้าผู้บริหาร — ไม่ส่งผลรายช่องที่ยังไม่ยืนยัน
+    if (p === '/stat' && req.method === 'GET') return fromStore(env, '/stat', { base: await env.KV.get('g1base') || '[]', set: await env.KV.get('g7set') || '{"h":[],"c":[]}' });   // ยอดรวมสำหรับหน้าผู้บริหาร — ไม่ส่งผลรายช่องที่ยังไม่ยืนยัน
     // ===== ความคิดเห็นจากหน่วยบริการ (ส่งต่อท้ายได้หลายครั้ง · เห็นเนื้อหา/ชื่อ/เบอร์เฉพาะเจ้าหน้าที่ที่ใส่รหัสหลังบ้าน) =====
     if (p === '/cmt' && req.method === 'POST') {
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
@@ -179,7 +213,7 @@ export default {
     if (!s) return J({ error: 'unauthorized' }, 401);
     if (p === '/imgstore' && req.method === 'GET') return new Response(await env.KV.get('imgstore') || '{}', { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
     if (p === '/doubts' && req.method === 'GET') return new Response(await env.KV.get('doubts_main') || await env.KV.get('doubts'), { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': ORIGIN, 'cache-control': 'no-store', 'vary': 'origin' } });
-    if (p === '/answers' && req.method === 'GET') return J((await dump(env)).A);
+    if (p === '/answers' && req.method === 'GET') return raw(await store(env).answers());
     if (p === '/answer' && req.method === 'POST') {
       let b; try { b = await req.json(); } catch { return J({ error: 'bad' }, 400); }
       const id = String(b.id || ''); if (!/^(T\d{3}|G\d{10}_\d{10})$/.test(id)) return J({ error: 'id' }, 400);
@@ -190,7 +224,7 @@ export default {
       return r.ok ? J({ ok: true, at: r.at }) : conflict(r.current);
     }
     if (p === '/changelog' && req.method === 'GET') return J([...JSON.parse(await env.KV.get('changelog') || '[]'), ...await store(env).logs()].sort((x, y) => String(x.t).localeCompare(String(y.t))).slice(-1500));
-    if (p === '/marks' && req.method === 'GET') return J((await dump(env)).M);
+    if (p === '/marks' && req.method === 'GET') return fromStore(env, '/marks');
     if (p === '/g7set' && req.method === 'GET') return J(JSON.parse(await env.KV.get('g7set') || '{"h":[],"c":[]}'));   // รายช่องในไฟล์ Excel 404 — ต้องล็อกอินเท่านั้น
     if (p === '/pubsel' && req.method === 'GET') return J((await effSel(env)).eff);
     if (p === '/pubsel' && req.method === 'POST') {            // เจ้าหน้าที่เขตเลือกกล่องที่แสดงในหน้าสาธารณะ: {set:{ "code|acc": ["subs","recon","age"] }} ([] = ปิด)
@@ -237,7 +271,6 @@ async function effSel(env, withG) {
 }
 
 // ยืนยันแล้ว = เจ้าหน้าที่บันทึกผลรายช่อง (marks) หรือตอบช่องนั้นแบบได้ข้อยุติ ; "ให้ AI ดูใหม่ / ต้องถามหน่วยก่อน / หน่วยแก้แล้ว" ยังไม่นับ
-const FINAL = new Set(['ยืนยันว่าผิด – แจ้งหน่วย', 'ไม่ใช่ข้อผิด', 'เป็นกติกาทั่วไป']);
 async function staffConfirmed(env, k) {
   const { m, a } = await store(env).cell(k);
   return !!m || FINAL.has(a?.a);
@@ -245,9 +278,7 @@ async function staffConfirmed(env, k) {
 
 // หน้าผู้บริหาร: หมวด 1–6 นับจากสถานะตั้งต้นรายช่อง (KV g1base สร้างโดย tools/exec_build.py — อยู่หลัง Worker ไม่อยู่ในหน้าเว็บ) ทับด้วย marks
 // หมวด 7–19: ส่งเฉพาะช่องที่ยืนยันแล้ว + ยอดรวมของช่องในไฟล์ Excel (KV g7set = {h: ต้องให้คนตัดสิน, c: AI เห็นว่าผ่าน}) ไม่ส่งว่าช่องไหนอยู่กลุ่มใด
-async function execStat(env) {
-  const get = async (k, d) => JSON.parse(await env.KV.get(k) || d);
-  const { M, A } = await dump(env), base = await get('g1base', '[]'), set = await get('g7set', '{"h":[],"c":[]}');
+function execStat(M, A, base, set) {
   const Z = () => ({ mk: 0, mf: 0, no: 0, ok: 0, ans: 0, dbt: 0, none: 0 }), tot = Z(), byacc = {}, byprov = {}, pending = [];
   for (const [pv, nm, u, c, b] of base) {
     const m = M[u + '|' + c]?.s, s = !m ? b : m === 'ไม่มีรายการบัญชี' ? 'no' : (m === 'ถูกต้องครบถ้วน' || m === 'แก้ไขเรียบร้อยแล้ว') ? 'mk' : 'mf';
@@ -255,7 +286,7 @@ async function execStat(env) {
   }
   const done = new Set(Object.keys(M).filter(k => !PRI.has(k.slice(11))));
   for (const id in A) { const x = /^G(\d{10})_(\d{10})$/.exec(id); if (x && !PRI.has(x[2]) && FINAL.has(A[id].a)) done.add(x[1] + '|' + x[2]); }
-  const n = a => a.filter(k => done.has(k)).length, at = Object.values(M).map(x => x.at).filter(Boolean).sort().pop() || '';
+  const n = a => a.filter(k => done.has(k)).length, at = Object.values(M).reduce((a, x) => (x.at > a ? x.at : a), '');
   return { at, g1: base.length ? { tot, byacc, byprov, pending } : null, g7: { done: [...done], h: set.h.length, hd: n(set.h), c: set.c.length, cd: n(set.c) } };
 }
 

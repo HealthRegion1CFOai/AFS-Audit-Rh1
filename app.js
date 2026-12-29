@@ -376,10 +376,10 @@ async function showLog(){
  const nm=k=>{const[c,ac]=String(k).split('|');const r=SH.rows.find(x=>key(x)===k.split('|')[0]||x.cc===c||x.disb===c);return (r?r.name:c)+(ac?' · '+ac:'')};
  const th=d=>new Date(d).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});
  const ev=[];
- L.forEach(e=>{if(e.y==='mark')ev.push({t:e.t,w:'ยืนยันผลช่อง',what:nm(e.k),c:(e.from?e.from+' → ':'')+(e.to||'(ยกเลิกการยืนยัน)'),by:e.by});else if(e.y==='answer'){const it=itemOf(e.id);ev.push({t:e.t,w:'ตอบข้อสงสัย '+e.id,what:it?nm(it.code+'|'+it.acc):e.id,c:(e.from?e.from+' → ':'')+e.to+(e.st?' · สถานะ: '+e.st:''),by:e.by})}});
+ L.forEach(e=>{if(e.y==='mark_bulk')ev.push({t:e.t,w:'ยืนยันผลเป็นชุด',what:e.n.reduce((a,b)=>a+b,0).toLocaleString('th-TH')+' ช่อง (ข้าม '+e.skipped+')',c:'ตามค่าที่ลงในชีตจริง',by:e.by});else if(e.y==='mark')ev.push({t:e.t,w:'ยืนยันผลช่อง',what:nm(e.k),c:(e.from?e.from+' → ':'')+(e.to||'(ยกเลิกการยืนยัน)'),by:e.by});else if(e.y==='answer'){const it=itemOf(e.id);ev.push({t:e.t,w:'ตอบข้อสงสัย '+e.id,what:it?nm(it.code+'|'+it.acc):e.id,c:(e.from?e.from+' → ':'')+e.to+(e.st?' · สถานะ: '+e.st:''),by:e.by})}});
  const seen=new Set(L.map(e=>e.t.slice(0,16)+(e.k||e.id)));
  // ข้อมูลก่อนเริ่มเก็บ log: ดึงจากสถานะปัจจุบัน
- Object.entries(MK).forEach(([k,m])=>{if(m.at&&!L.some(e=>e.k===k))ev.push({t:m.at,w:'ยืนยันผลช่อง (ก่อนเริ่มเก็บประวัติ)',what:nm(k),c:m.s,by:m.by})});
+ Object.entries(MK).forEach(([k,m])=>{if(m.at&&!String(m.by).includes('ยืนยันเป็นชุด')&&!L.some(e=>e.k===k))ev.push({t:m.at,w:'ยืนยันผลช่อง (ก่อนเริ่มเก็บประวัติ)',what:nm(k),c:m.s,by:m.by})});
  Object.entries(ANS).forEach(([id,m])=>{if(m.at&&!L.some(e=>e.id===id)){const it=itemOf(id);ev.push({t:m.at,w:'ตอบข้อสงสัย '+id+' (ก่อนเริ่มเก็บประวัติ)',what:it?nm(it.code+'|'+it.acc):id,c:m.a+(m.st?' · สถานะ: '+m.st:''),by:m.by})}});
  ev.sort((a,b)=>b.t.localeCompare(a.t));
  const rows=ev.slice(0,400).map(e=>`<tr><td style="white-space:nowrap">${th(e.t)}</td><td>${esc(e.w)}</td><td>${esc(e.what)}</td><td>${esc(e.c)}</td><td>${esc(e.by||'-')}</td></tr>`).join('');
