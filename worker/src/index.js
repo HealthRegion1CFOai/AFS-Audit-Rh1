@@ -29,6 +29,7 @@ const BULK_ID = 'bulk_20261229';     // ผลยืนยันเป็นช�
 const BULK2_ID = 'bulk_20261229b';   // ชุดแก้ไขบ่าย 29 ธ.ค. ตามชีตจริง : เก็บตาราง bulk2 แยก เพื่อให้ Worker รุ่นก่อนไม่เห็น (ย้อนกลับได้)
 const BULK3_ID = 'bulk_20261229c';   // 36 ช่องไม่มียอด (ยกเว้น รพ.แม่สาย) : ตาราง bulk3 แยก เหตุผลเดียวกับ bulk2
 const BULK4_ID = 'bulk_20261229d';   // 469 ช่องกลุ่ม W+C ตามชีตจริง : ตาราง bulk4 แยก เหตุผลเดียวกับ bulk2
+const BULK5_ID = 'bulk_20261229e';   // 439 ช่องหน่วยเบิกจ่ายใหม่ (แถว 119–121) : ตาราง bulk5 แยก เหตุผลเดียวกับ bulk2
 const FINAL = new Set(['ยืนยันว่าผิด – แจ้งหน่วย', 'ไม่ใช่ข้อผิด', 'เป็นกติกาทั่วไป']);
 
 // ตัวเก็บกลางตัวเดียว ทำงานทีละคำสั่ง -> บันทึกพร้อมกันไม่ทับกัน ; ช่องเดียวกันต้องส่ง base = เวลา (at) ของข้อมูลที่ผู้บันทึกเห็น
@@ -43,7 +44,8 @@ export class Store extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS bulk2(id TEXT PRIMARY KEY, val TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS bulk3(id TEXT PRIMARY KEY, val TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS bulk4(id TEXT PRIMARY KEY, val TEXT)');
-    ctx.blockConcurrencyWhile(async () => { await this.init(); await this.importBulk(BULK_ID, 'bulk'); await this.importBulk(BULK2_ID, 'bulk2'); await this.importBulk(BULK3_ID, 'bulk3'); await this.importBulk(BULK4_ID, 'bulk4'); });
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bulk5(id TEXT PRIMARY KEY, val TEXT)');
+    ctx.blockConcurrencyWhile(async () => { await this.init(); await this.importBulk(BULK_ID, 'bulk'); await this.importBulk(BULK2_ID, 'bulk2'); await this.importBulk(BULK3_ID, 'bulk3'); await this.importBulk(BULK4_ID, 'bulk4'); await this.importBulk(BULK5_ID, 'bulk5'); });
   }
   meta(k) { return this.sql.exec('SELECT v FROM meta WHERE k=?', k).toArray()[0]?.v; }
   setMeta(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta VALUES(?,?)', k, String(v)); }
@@ -66,7 +68,7 @@ export class Store extends DurableObject {
   }
   load() {                                                  // ชุดยืนยันก่อน แล้วทับด้วยรายการรายช่อง (val ว่าง = ยกเลิกแล้ว)
     this.data = { mark: {}, answer: {} };
-    for (const t of ['bulk', 'bulk2', 'bulk3', 'bulk4']) for (const r of this.sql.exec('SELECT val FROM ' + t)) { const b = JSON.parse(r.val); for (const x of b.sets) for (const k of x.keys) this.data.mark[k] = { s: x.s, n: x.n, by: b.by, at: b.at }; }
+    for (const t of ['bulk', 'bulk2', 'bulk3', 'bulk4', 'bulk5']) for (const r of this.sql.exec('SELECT val FROM ' + t)) { const b = JSON.parse(r.val); for (const x of b.sets) for (const k of x.keys) this.data.mark[k] = { s: x.s, n: x.n, by: b.by, at: b.at }; }
     for (const r of this.sql.exec('SELECT kind, id, val FROM rec')) { if (r.val === null) delete this.data[r.kind][r.id]; else this.data[r.kind][r.id] = JSON.parse(r.val); }
     this.cache = {};
   }
