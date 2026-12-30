@@ -148,6 +148,27 @@ const fromStore = async (env, path, body) => raw((await store(env).fetch('https:
 const conflict = cur => J({ error: cur ? 'ช่องนี้มีผู้บันทึกไปก่อนแล้ว จึงไม่ได้บันทึกทับ' : 'รายการนี้ถูกยกเลิกไปแล้ว จึงไม่ได้บันทึก', current: cur }, 409);
 const STALE = 'หน้าเว็บเป็นรุ่นเก่า กรุณาโหลดหน้าใหม่ (Ctrl+F5) แล้วบันทึกอีกครั้ง';
 
+// ร้อยละความสำเร็จ : อ่านเฉพาะแถวเขต 1 คอลัมน์ F–K ของแท็บ "ภาพรวม" ในชีตกลาง (อ่านอย่างเดียว ใช้ค่าตามชีต) แคชในหน่วยความจำ 10 นาที ไม่ใช้โควตา KV
+// รหัสชีตเป็น secret OVSHEET ห้ามใส่ในหน้าเว็บหรือคลังโค้ด เพราะชีตเปิดให้ผู้มีลิงก์แก้ไขได้
+const OV_MS = 600000;
+let OV = null;
+const csvRows = t => t.split(/\r?\n/).map(l => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].map(m => m[1].replace(/^"|"$/g, '').replace(/""/g, '"')));
+async function overview(env) {
+  const now = Date.now();
+  if (OV && now - Date.parse(OV.at) < OV_MS) return OV;
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${env.OVSHEET}/gviz/tq?tqx=out:csv&gid=714216894`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw 0;
+    const R = csvRows(await r.text()), h = R[0] || [];
+    const want = ['ผ่านครั้งแรก', 'รอแก้ไข', 'ไม่มีรายการ', 'คงตรวจ', 'แก้ไขเรียบร้อย', 'ร้อยละความสำเร็จ'];   // หัวคอลัมน์ F–K ต้องตรง ไม่งั้นไม่แสดง
+    if (!want.every((w, i) => (h[5 + i] || '').includes(w))) throw 0;
+    const x = R.find(y => y[0] === '1' && /^[\d.,]+%$/.test(y[10] || ''));
+    if (!x) throw 0;
+    OV = { at: new Date(now).toISOString(), first: x[5], fix: x[6], none: x[7], left: x[8], fixed: x[9], pct: x[10] };
+  } catch (e) { }                                             // อ่านไม่ได้ = ใช้ค่าล่าสุดที่มี (พร้อมเวลาของค่านั้น)
+  return OV;
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), p = u.pathname;
@@ -172,6 +193,7 @@ export default {
       if (g7 && boxes.ai && !(await staffConfirmed(env, k))) delete boxes.ai;   // ล็อก (เจ้าของงานสั่ง 28 ธ.ค.): ผล AI หมวด 7–19 ที่เจ้าหน้าที่ยังไม่ยืนยัน ไม่ออกหน้าสาธารณะ แม้ pubsel จะเปิด
       return J({ boxes });
     }
+    if (p === '/overview' && req.method === 'GET') { const o = await overview(env); return o ? J(o) : J({ error: 'อ่านชีตไม่สำเร็จ' }, 503); }
     if (p === '/stat' && req.method === 'GET') return fromStore(env, '/stat', { base: await env.KV.get('g1base') || '[]', set: await env.KV.get('g7set') || '{"h":[],"c":[]}' });   // ยอดรวมสำหรับหน้าผู้บริหาร — ไม่ส่งผลรายช่องที่ยังไม่ยืนยัน
     // ===== ความคิดเห็นจากหน่วยบริการ (ส่งต่อท้ายได้หลายครั้ง · เห็นเนื้อหา/ชื่อ/เบอร์เฉพาะเจ้าหน้าที่ที่ใส่รหัสหลังบ้าน) =====
     if (p === '/cmt' && req.method === 'POST') {

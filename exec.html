@@ -81,10 +81,16 @@ tr.tot td{background:#EAF1F8;font-weight:600;border-bottom:0}tr.tot td:first-chi
 .gsel{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.gsel select,.gsel input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;max-width:100%}.gsel input{flex:1;min-width:150px}
 .gu{border:1px solid var(--line);border-radius:10px;margin:6px 0;padding:0 12px}.gu summary{cursor:pointer;padding:10px 0;font-weight:600}.gu summary span{font-weight:400;color:var(--mut);font-size:13px}
 .gu a{display:block;padding:9px 10px;margin:4px 0;border-radius:8px;background:#F5F8FC;color:var(--navy);text-decoration:none;font-size:14px}.gu a:hover{background:#EAF1F8;text-decoration:underline}.gu>div{padding-bottom:8px}
-.g7n{margin:0 0 4px}button.row{border:0;font:inherit;text-align:left;width:100%}
+.g7n{margin:0 0 4px}#sk{width:100%;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}button.row{border:0;font:inherit;text-align:left;width:100%}
 </style></head><body>
 <header><div class="in"><h1>สรุปผลการตรวจเอกสารประกอบงบการเงิน (AFS) ปีงบประมาณ 2569</h1><p>สำนักงานเขตสุขภาพที่ 1 · 115 หน่วยบริการ · ข้อมูลยอด AFS ณ <span id="asof"></span> · ผลยืนยันของเจ้าหน้าที่ ณ <span id="masof"></span></p><nav><a href="./">หน้าติดตามสาธารณะ</a><a href="flow.html">ผังการทำงาน</a><a href="admin.html">หลังบ้าน (เจ้าหน้าที่)</a></nav></div></header>
 <main>
+<div class="card" id="succ">
+<h2>ร้อยละความสำเร็จ <span class="tag">ผลการตรวจตามชีตกองบริหารการคลัง · เขต 1 ทุกหมวดบัญชี</span></h2>
+<div class="hero"><div class="ring" id="ringS"><div><span class="num" id="spct">–</span><small>ความสำเร็จ</small></div></div><div class="kpis" id="sk"></div></div>
+<p class="note">คิดจาก <b>(ผ่านครั้งแรก + แก้ไขเรียบร้อยแล้ว)</b> โดยไม่นับ "ไม่มีรายการบัญชี" · ใช้ค่าตรงจากแท็บ "ภาพรวม" ของชีตกลาง ไม่ได้คำนวณใหม่<br>ต่างจาก <b>ร้อยละการตรวจ</b> ด้านล่าง ซึ่งบอกว่าตรวจแล้วกี่ช่อง ไม่ว่าผลจะผ่านหรือรอแก้ไข</p>
+<p class="mut" id="sat" style="margin:6px 0 0">กำลังโหลด…</p>
+</div>
 <div class="tabs" role="tablist"><button id="tb1" role="tab" onclick="tab(1)">หมวด 1–6</button><button id="tb7" role="tab" onclick="tab(7)">หมวด 7–19</button></div>
 <div id="tab1">
 
@@ -107,7 +113,7 @@ tr.tot td{background:#EAF1F8;font-weight:600;border-bottom:0}tr.tot td:first-chi
 <h3 style="margin:24px 0 2px;font-size:16px;color:var(--navy)">ปริมาณงานที่ต้องตรวจ</h3>
 <div class="kpis" id="work"></div>
 
-<h3 style="margin:24px 0 2px;font-size:16px;color:var(--navy)">ความคืบหน้าการตรวจ</h3>
+<h3 style="margin:24px 0 2px;font-size:16px;color:var(--navy)">ร้อยละการตรวจ หมวด 1–6 (ความคืบหน้าการตรวจ)</h3>
 <div class="hero"><div class="ring" id="ring"><div><span class="num" id="rpct"></span><small>ตรวจแล้ว</small></div></div><div class="hl" id="hl"></div></div>
 <p class="mut" id="fn" style="margin:4px 0 0"></p>
 
@@ -132,7 +138,7 @@ tr.tot td{background:#EAF1F8;font-weight:600;border-bottom:0}tr.tot td:first-chi
 </div>
 <div id="tab7" hidden>
 <div class="card">
-<h2>หมวด 7–19: การยืนยันของเจ้าหน้าที่ สนข.1</h2>
+<h2>ร้อยละการตรวจ หมวด 7–19 (การยืนยันของเจ้าหน้าที่ สนข.1)</h2>
 <p class="sub g7n">นับเฉพาะช่องที่เจ้าหน้าที่ยืนยันบนหลังบ้านแล้ว · หน้านี้ไม่แสดงผลช่วยคัดกรองรายช่อง</p>
 <div class="hero"><div class="ring" id="ring7"><div><span class="num" id="rpct7">–</span><small>ยืนยันแล้ว</small></div></div><div class="hl" id="hl7"><div class="mut">กำลังโหลดสถานะล่าสุด…</div></div></div>
 <p id="base7" style="margin:8px 0 0"></p>
@@ -235,5 +241,14 @@ function waitList(){const p=$('#gp').value,g=$('#gg').value,q=$('#gq').value.tri
 function tab(k){$('#tab1').hidden=k!==1;$('#tab7').hidden=k!==7;$('#tb1').classList.toggle('on',k===1);$('#tb7').classList.toggle('on',k===7);history.replaceState(null,'',k===7?'#g7':location.pathname+location.search)}
 tab(location.hash==='#g7'?7:1);
 async function live(){try{const r=await fetch(API+'/stat?'+Date.now());const j=await r.json();if(!j.g7)throw 0;if(j.g1){apply1(j.g1);if(j.at)D.marksAsof=new Date(j.at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})+' น.';draw()}G7S=j.g7}catch(e){}draw7()}
+// ร้อยละความสำเร็จ: ค่าสดผ่านเซิร์ฟเวอร์ (แคช 10 นาที) ; อ่านไม่ได้ = ค่าล่าสุดที่เครื่องนี้เคยได้ หรือค่าคงที่ด้านล่าง
+const OV0={at:'2026-12-30T04:14:13Z',first:'2459',fix:'880',none:'13678',left:'578',fixed:'0',pct:'62.78%'};
+function drawSucc(o,live){const v=x=>n(Number(String(x).replace(/,/g,''))),p=parseFloat(o.pct)||0;
+ $('#ringS').style.background=`conic-gradient(var(--ok) 0 ${p}%,#E4E8EE ${p}% 100%)`;$('#spct').textContent=o.pct;
+ $('#sk').innerHTML=[[o.first,'ผ่านครั้งแรก'],[o.fixed,'แก้ไขเรียบร้อยแล้ว'],[o.fix,'รอแก้ไข'],[o.left,'คงตรวจ'],[o.none,'ไม่มีรายการบัญชี']].map(k=>`<div class="kp"><div class="num">${v(k[0])}</div><div class="l">${k[1]}</div><div class="s">บัญชี (ช่อง)</div></div>`).join('');
+ $('#sat').textContent='ข้อมูลจากชีต ณ '+new Date(o.at).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'})+' น.'+(live?'':' (ดึงค่าสดไม่สำเร็จ แสดงค่าที่อ่านไว้)')}
+async function succ(){try{const r=await fetch(API+'/overview?'+Date.now()),j=await r.json();if(!r.ok||!j.pct)throw 0;try{localStorage.setItem('afs_ov',JSON.stringify(j))}catch(e){}drawSucc(j,true)}
+ catch(e){let o=null;try{o=JSON.parse(localStorage.getItem('afs_ov'))}catch(x){}drawSucc(o&&o.pct?o:OV0,false)}}
+succ();setInterval(succ,300000);
 live();setInterval(live,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)live()});
 </script></body></html>
