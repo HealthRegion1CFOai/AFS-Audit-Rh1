@@ -34,6 +34,7 @@ const BULK6_ID = 'bulk_20261229f';   // 39 ช่องไม่มีลาย�
 const BULK7_ID = 'bulk_20261229g';   // แก้ 6 ช่อง สสจ.เชียงใหม่ เป็น "ไม่แนบเอกสาร" : ตาราง bulk7 แยก เหตุผลเดียวกับ bulk2
 const BULK8_ID = 'bulk_20261229h';   // 273 ช่องไม่มีไฟล์แนบ หมวด 7–19 นอกชุด 404 : ตาราง bulk8 แยก เหตุผลเดียวกับ bulk2
 const BULK9_ID = 'bulk_20261229i';   // 258 ช่อง (อื่น ๆ 225 + ตรวจซ้ำความมั่นใจสูง 33) : ตาราง bulk9 แยก เหตุผลเดียวกับ bulk2
+const BULK10_ID = 'bulk_20261230';   // 73 ช่องจากผลตรวจเอกสาร 210 ช่อง ที่ใส่ชีตแล้ว 30 ธ.ค. : ตาราง bulk10 แยก เหตุผลเดียวกับ bulk2
 const FINAL = new Set(['ยืนยันว่าผิด – แจ้งหน่วย', 'ไม่ใช่ข้อผิด', 'เป็นกติกาทั่วไป']);
 
 // ตัวเก็บกลางตัวเดียว ทำงานทีละคำสั่ง -> บันทึกพร้อมกันไม่ทับกัน ; ช่องเดียวกันต้องส่ง base = เวลา (at) ของข้อมูลที่ผู้บันทึกเห็น
@@ -53,7 +54,8 @@ export class Store extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS bulk7(id TEXT PRIMARY KEY, val TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS bulk8(id TEXT PRIMARY KEY, val TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS bulk9(id TEXT PRIMARY KEY, val TEXT)');
-    ctx.blockConcurrencyWhile(async () => { await this.init(); await this.importBulk(BULK_ID, 'bulk'); await this.importBulk(BULK2_ID, 'bulk2'); await this.importBulk(BULK3_ID, 'bulk3'); await this.importBulk(BULK4_ID, 'bulk4'); await this.importBulk(BULK5_ID, 'bulk5'); await this.importBulk(BULK6_ID, 'bulk6'); await this.importBulk(BULK7_ID, 'bulk7'); await this.importBulk(BULK8_ID, 'bulk8'); await this.importBulk(BULK9_ID, 'bulk9'); });
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bulk10(id TEXT PRIMARY KEY, val TEXT)');
+    ctx.blockConcurrencyWhile(async () => { await this.init(); await this.importBulk(BULK_ID, 'bulk'); await this.importBulk(BULK2_ID, 'bulk2'); await this.importBulk(BULK3_ID, 'bulk3'); await this.importBulk(BULK4_ID, 'bulk4'); await this.importBulk(BULK5_ID, 'bulk5'); await this.importBulk(BULK6_ID, 'bulk6'); await this.importBulk(BULK7_ID, 'bulk7'); await this.importBulk(BULK8_ID, 'bulk8'); await this.importBulk(BULK9_ID, 'bulk9'); await this.importBulk(BULK10_ID, 'bulk10'); });
   }
   meta(k) { return this.sql.exec('SELECT v FROM meta WHERE k=?', k).toArray()[0]?.v; }
   setMeta(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta VALUES(?,?)', k, String(v)); }
@@ -76,7 +78,7 @@ export class Store extends DurableObject {
   }
   load() {                                                  // ชุดยืนยันก่อน แล้วทับด้วยรายการรายช่อง (val ว่าง = ยกเลิกแล้ว)
     this.data = { mark: {}, answer: {} };
-    for (const t of ['bulk', 'bulk2', 'bulk3', 'bulk4', 'bulk5', 'bulk6', 'bulk7', 'bulk8', 'bulk9']) for (const r of this.sql.exec('SELECT val FROM ' + t)) { const b = JSON.parse(r.val); for (const x of b.sets) for (const k of x.keys) this.data.mark[k] = { s: x.s, n: x.n, by: b.by, at: b.at }; }
+    for (const t of ['bulk', 'bulk2', 'bulk3', 'bulk4', 'bulk5', 'bulk6', 'bulk7', 'bulk8', 'bulk9', 'bulk10']) for (const r of this.sql.exec('SELECT val FROM ' + t)) { const b = JSON.parse(r.val); for (const x of b.sets) for (const k of x.keys) this.data.mark[k] = { s: x.s, n: x.n, by: b.by, at: b.at }; }
     for (const r of this.sql.exec('SELECT kind, id, val FROM rec')) { if (r.val === null) delete this.data[r.kind][r.id]; else this.data[r.kind][r.id] = JSON.parse(r.val); }
     this.cache = {};
   }
