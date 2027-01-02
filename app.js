@@ -39,7 +39,7 @@ function doubtsFor(r,code){if(!DB)return[];if(PRI.includes(code))return DB.items
 // ---- หมวด 7+ : "ข้อสงสัย" สร้างจากผลตรวจ AI (พบข้อบกพร่อง / อ่านไม่ได้ / ไม่มั่นใจ) หรือช่องที่เจ้าหน้าที่เคยตอบ -> ใช้กล่องตอบเดียวกับหมวด 1–6 (รหัส G<หน่วย>_<บัญชี>)
 let G7=null,GD={},G7DEF={};
 // กล่องเผยแพร่ของหมวด 7+ = ค่าเริ่มต้นจาก g7box.json ทับด้วยค่าที่เจ้าหน้าที่แก้ (รายการว่าง = ปิด)
-function mergeSel(o){const m={...G7DEF,...(o||{})};for(const k in m)if(!m[k]||!m[k].length)delete m[k];return m}
+function mergeSel(o){const m={...G7DEF,...(o||{})};for(const k in m){if(!ADMIN&&!PRI.includes(k.slice(11)))m[k]=(m[k]||[]).filter(t=>t!=='ai');if(!m[k]||!m[k].length)delete m[k]}return m}   // หน้าสาธารณะ: Worker ไม่ส่งกล่อง AI หมวด 7–19 จึงไม่นับเป็นกล่อง (ไม่ขึ้น 📊 เปล่า)
 async function loadG7Box(){try{const j=await (await fetch('g7box.json?'+Date.now())).json();G7DEF={};for(const u in j)for(const a in j[u])G7DEF[u+'|'+a]=['subs','ai'].filter((t,i)=>j[u][a]&(1<<i))}catch(e){G7DEF={}}}
 const gid=k=>'G'+k.replace('|','_');
 const gClean=t=>String(t||'').replace(/ · ลิงก์ต้นฉบับ:.*$/,'').replace(/ · หน้า\/ชีต.*$/,'').replace(/\((?:อีกลิงก์|ลิงก์)[^()]*\)/g,'').replace(/https?:\/\/\S+/g,'').replace(/(?:ลิงก์\s*)?\(?\bL\d+(?:\s*[-,]\s*L?\d+)*\b\)?/g,'บางลิงก์').replace(/\s{2,}/g,' ').trim();
